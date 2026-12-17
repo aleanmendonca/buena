@@ -22,14 +22,13 @@
   // Crie com (sem cache de consultas, para os pedidos aparecerem na hora):
   //   npx wrangler hyperdrive create buena-supabase --caching-disabled \
   //     --connection-string="postgres://postgres.SEU_PROJETO:SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
-  // >>> Depois de criar o Hyperdrive, troque o bloco comentado abaixo pelo ID real e descomente.
-  // "hyperdrive": [
-  //   {
-  //     "binding": "HYPERDRIVE",
-  //     "id": "ID_DO_HYPERDRIVE",
-  //     "localConnectionString": "postgres://postgres:postgres@127.0.0.1:54322/postgres"
-  //   }
-  // ],
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "d0e4221379f64b8684cf42a618c3a040", // buena-supabase (cache desligado)
+      "localConnectionString": "postgres://postgres:postgres@127.0.0.1:54322/postgres"
+    }
+  ],
 
   // Fotos dos produtos (crie com: npx wrangler r2 bucket create buena-carne-fotos)
   "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "buena-carne-fotos" }],
