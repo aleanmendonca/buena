@@ -23,6 +23,7 @@ export default {
       return await route(request, env, ctx, db);
     } catch (e) {
       if (e instanceof HttpError) return err(e.message, e.status);
+      if (!env.HYPERDRIVE) return err('O banco de dados ainda não está conectado. Configure o Hyperdrive (veja o README).', 503);
       console.error(e);
       return err('Erro no servidor. Tente de novo em instantes.', 500);
     } finally {
