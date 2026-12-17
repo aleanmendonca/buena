@@ -14,7 +14,7 @@
 body { background: var(--bg-cell); }
 .shell { display: grid; grid-template-columns: var(--side) 1fr; min-height: 100dvh; }
 .side { position: sticky; top: 0; height: 100dvh; padding: 28px 16px; border-right: .5px solid var(--separator); background: var(--bg-grouped); display: flex; flex-direction: column; gap: 28px; }
-.side .brand { font-size: 1.5rem; color: var(--accent-text); padding: 0 12px; }
+.side .logo-side { width: 150px; height: auto; margin: 0 12px; }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side nav button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-weight: 600; font-size: .9375rem; color: var(--label); text-align: left; }
 .side nav button[aria-current="page"] { background: var(--accent-tint); color: var(--accent-text); }
@@ -118,7 +118,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 @media (max-width: 900px) {
   .shell { grid-template-columns: 1fr; }
   .side { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; border-right: 0; border-bottom: .5px solid var(--separator); overflow-x: auto; }
-  .side .brand { display: none; }
+  .side .logo-side { width: 84px; margin: 0; flex: none; }
   .side nav { flex-direction: row; }
   .side nav button { white-space: nowrap; }
   .side .foot { margin: 0 0 0 auto; flex-direction: row; }
@@ -141,7 +141,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 <body>
 <div id="setup" class="auth" hidden>
   <form id="formSetup" class="auth-box">
-    <header><div class="ticket" aria-hidden="true"><small>ADMIN</small><b>BC</b></div><p class="brand">Buena Carne</p><p class="t-sub">Criar a conta do administrador</p></header>
+    <header><img class="logo-login" src="/marca/logo-marrom.svg" alt="Buena Carne Churrascaria" width="220" height="129"><p class="t-sub">Criar a conta do administrador</p></header>
     <label class="field">Chave de instalação<input name="setupKey" required autocomplete="off"><span class="hint">É o segredo SETUP_KEY cadastrado na Cloudflare.</span></label>
     <label class="field">Seu nome<input name="name" required autocomplete="name"></label>
     <label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9._\-]{3,40}"><span class="hint">Letras, números, ponto ou hífen, sem espaços.</span></label>
@@ -152,7 +152,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 </div>
 <div id="login" class="auth" hidden>
   <form id="formLogin" class="auth-box">
-    <header><div class="ticket" aria-hidden="true"><small>ADMIN</small><b>BC</b></div><p class="brand">Buena Carne</p><p class="t-sub">Administração</p></header>
+    <header><img class="logo-login" src="/marca/logo-marrom.svg" alt="Buena Carne Churrascaria" width="220" height="129"><p class="t-sub">Administração</p></header>
     <label class="field">Usuário<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="error-msg" id="loginErr" role="alert" hidden></p>
@@ -162,7 +162,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 
 <div id="app" class="shell" hidden>
   <aside class="side">
-    <p class="brand">Buena Carne</p>
+    <img class="logo-side" src="/marca/logo-marrom.svg" alt="Buena Carne Churrascaria" width="150" height="88">
     <nav id="nav" aria-label="Seções">
       <button data-t="pedidos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2Z"/><path d="M9 9h6M9 13h6"/></svg>Pedidos</button>
       <button data-t="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></svg>Mesas e QR Codes</button>
@@ -423,11 +423,20 @@ $('#btnPdf').onclick = async (e) => {
     if (!window.jspdf) await loadScript('/vendor/jspdf.umd.min.js');
     if (!window.qrcode) await loadScript('/vendor/qrcode.js');
     tables = (await api('/api/admin/tables')).tables;
+    logoPdf ??= await carregaImagem('/marca/logo-branco-600.png').catch(() => null);
     gerarPdf(tables.filter((t) => t.active).sort((a, b) => a.number - b.number));
   } catch (err) { toast(err.message, true); }
   btn.disabled = false; btn.innerHTML = old;
 };
 
+let logoPdf;
+function carregaImagem(src) {
+  return new Promise((ok, falha) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); ok(c.toDataURL('image/png')); };
+    img.onerror = falha; img.src = src;
+  });
+}
 function gerarPdf(list) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
@@ -441,10 +450,8 @@ function gerarPdf(list) {
     doc.rect(x, y, cw, ch); doc.setLineDashPattern([], 0);
     const m = 7, cx = x + m, cy = y + m, w = cw - 2 * m, h = ch - 2 * m;
     doc.setFillColor(...VINHO); doc.roundedRect(cx, cy, w, h, 4, 4, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17);
-    doc.text('Buena Carne', cx + 7, cy + 11);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(241, 226, 191);
-    doc.text('CHURRASCARIA', cx + 7, cy + 15.5);
+    if (logoPdf) doc.addImage(logoPdf, 'PNG', cx + 5, cy + 3, 30, 17.6);
+    else { doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17); doc.text('Buena Carne', cx + 7, cy + 11); }
     doc.setFillColor(...OURO); doc.roundedRect(cx + w - 32, cy + 4, 26, 17, 2.5, 2.5, 'F');
     doc.setTextColor(59, 15, 23); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     doc.text('MESA', cx + w - 19, cy + 8.4, { align: 'center' });
