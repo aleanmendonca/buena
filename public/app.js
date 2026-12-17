@@ -159,7 +159,7 @@ async function setupPush(serverReady) {
   const show = (html) => { box.innerHTML = html; box.hidden = false; };
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.register('/sw.js');
-  if (!serverReady) { show('<p><b>Notificações desligadas no servidor.</b> Falta configurar as chaves VAPID (veja o README). Por enquanto, os pedidos só aparecem com esta tela aberta.</p>'); return; }
+  if (!serverReady) { show('<p><b>Notificações desligadas no servidor.</b> O administrador precisa cadastrar o segredo VAPID_PRIVATE_JWK na Cloudflare. Por enquanto, os pedidos só aparecem com esta tela aberta.</p>'); return; }
   if (!('PushManager' in window) || !('Notification' in window)) {
     if (isIOS && !standalone) show('<p><b>Para receber pedidos com o iPhone bloqueado:</b> toque em Compartilhar e depois em “Adicionar à Tela de Início”. Abra o app pelo ícone e ative as notificações.</p>');
     else show('<p>Este navegador não recebe notificações. Use o Chrome no Android ou instale o app na Tela de Início do iPhone.</p>');

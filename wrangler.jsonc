@@ -40,10 +40,11 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
 
   "vars": {
-    "VAPID_SUBJECT": "mailto:contato@buenacarne.com.br"
+    "VAPID_SUBJECT": "mailto:contato@buenacarne.com.br",
+    // Chave pública das notificações (pode ficar no código). A privada é o segredo VAPID_PRIVATE_JWK.
+    "VAPID_CHAVE_PUBLICA": "BDqDAhR_69TGA54vS2mRIESFgNUf5pLH0oPc-i_Bu8tflNz_PviIFQvB3bZHMiCxZ89EiktZhu3hYMwlAQ4N484"
   }
   // Segredos (npx wrangler secret put NOME):
   //   SETUP_KEY          -> chave para criar a primeira conta de administrador
-  //   VAPID_PUBLIC_KEY   -> gerado por: node scripts/gerar-vapid.mjs
   //   VAPID_PRIVATE_JWK  -> gerado por: node scripts/gerar-vapid.mjs
 }

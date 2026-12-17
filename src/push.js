@@ -54,6 +54,8 @@ async function vapidKey(env) {
   return vapidKeyCache;
 }
 
+export { chavePublica };
+
 async function vapidAuth(env, endpoint) {
   const aud = new URL(endpoint).origin;
   const header = b64u.enc(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -62,11 +64,13 @@ async function vapidAuth(env, endpoint) {
   );
   const unsigned = `${header}.${claims}`;
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, await vapidKey(env), enc.encode(unsigned));
-  return `vapid t=${unsigned}.${b64u.enc(sig)}, k=${env.VAPID_PUBLIC_KEY}`;
+  return `vapid t=${unsigned}.${b64u.enc(sig)}, k=${chavePublica(env)}`;
 }
 
+const chavePublica = (env) => env.VAPID_PUBLIC_KEY || env.VAPID_CHAVE_PUBLICA;
+
 export function pushEnabled(env) {
-  return Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK);
+  return Boolean(chavePublica(env) && env.VAPID_PRIVATE_JWK);
 }
 
 /**

@@ -2,7 +2,7 @@ import { json, err, readJson, HttpError, str, int } from './util.js';
 import {
   hashPassword, verifyPassword, createSession, getUser, destroySession, requireUser, forgetUserSessions, sessionCookie,
 } from './auth.js';
-import { pushToUsers, pushEnabled } from './push.js';
+import { pushToUsers, pushEnabled, chavePublica } from './push.js';
 import { Hub, hub, broadcast } from './hub.js';
 import { lazyDb } from './db.js';
 
@@ -87,7 +87,7 @@ async function route(request, env, ctx, db) {
   }
 
   // ---------- notificações ----------
-  if (p === '/api/push/key') return json({ key: env.VAPID_PUBLIC_KEY || null });
+  if (p === '/api/push/key') return json({ key: chavePublica(env) || null });
   if (p === '/api/push/subscribe' && m === 'POST') {
     const b = await readJson(request);
     const endpoint = str(b.endpoint, 1000);
@@ -99,7 +99,7 @@ async function route(request, env, ctx, db) {
     return json({ ok: true });
   }
   if (p === '/api/push/test' && m === 'POST') {
-    if (!pushEnabled(env)) return err('O servidor está sem as chaves de notificação (VAPID). Veja o README.', 503);
+    if (!pushEnabled(env)) return err('Falta o segredo VAPID_PRIVATE_JWK na Cloudflare (Settings → Variables and Secrets, tipo Secret).', 503);
     const results = await pushToUsers(env, db, [user.id], {
       title: 'Teste de notificação', body: 'Tudo certo: os pedidos das suas mesas vão chegar aqui.', url: '/garcom', tag: 'teste',
     });
