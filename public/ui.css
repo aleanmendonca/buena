@@ -211,7 +211,7 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, 0.36); }
 .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #e5332a; color: #fff; font-size: 0.8125rem; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ---------- Login ---------- */
-.auth { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.auth { min-height: 100dvh; display: grid; place-items: center; align-content: center; padding: 24px 16px; }
 .auth-box { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 16px; }
 .auth-box header { text-align: center; margin-bottom: 8px; }
 .auth-box .brand { font-size: 2rem; color: var(--accent-text); }
@@ -295,3 +295,9 @@ dialog.sheet[open]::backdrop { animation: surge 0.3s ease-out; }
 .barra-marca .filtro { background: rgba(0,0,0,.22); }
 .barra-marca .filtro button { color: rgba(255,255,255,.88); }
 .barra-marca .filtro button[aria-selected="true"] { background: #fff; color: var(--label); }
+
+/* Crédito discreto no fim da página */
+.credito { text-align: center; margin: 28px 0 8px; font-size: .75rem; }
+.credito a { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 8px; color: var(--label-2); text-decoration: none; }
+.credito img { width: 16px; height: 16px; border-radius: 4px; }
+.auth .credito a { color: rgba(255,255,255,.8); }

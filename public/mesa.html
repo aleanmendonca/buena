@@ -201,6 +201,7 @@ function priceHtml(it) {
   if (it.v.length === 1) return `${brl(it.v[0].p)}${it.v[0].n ? ` <small>· ${esc(it.v[0].n)}</small>` : ''}`;
   return `<small>a partir de</small> ${brl(Math.min(...it.v.map((v) => v.p)))}`;
 }
+const CREDITO = `<p class="credito"><a href="https://clouddigital.com.br/?utm_source=buena-carne&utm_medium=cardapio-digital&utm_campaign=feito-por" target="_blank" rel="noopener">Feito por <img src="/marca/cloud-digital.svg" alt="" width="16" height="16" loading="lazy">Cloud Digital</a></p>`;
 function renderMenu() {
   $('#menu').innerHTML = menu.categories.map((c) => `
     <section class="cat group" id="c${c.id}" aria-labelledby="h${c.id}" data-c="${c.id}">
@@ -212,7 +213,7 @@ function renderMenu() {
           <span class="vh" data-qtd="${i.id}"></span>
         </button>`).join('')}
       </div>
-    </section>`).join('') + '<p class="vazio" id="semResultado" hidden></p>';
+    </section>`).join('') + '<p class="vazio" id="semResultado" hidden></p>' + CREDITO;
   $('#cats').innerHTML = menu.categories.map((c) => `<a class="chip" href="#c${c.id}" data-c="${c.id}"><span class="ico">${Ilustra.icone(c.name)}</span>${esc(c.name)}</a>`).join('');
   spy();
   updateBadges();
