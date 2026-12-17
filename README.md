@@ -1,10 +1,10 @@
 # Buena Carne · Cardápio digital com pedido na mesa
 
-Sistema de cardápio por QR Code que roda inteiro na Cloudflare.
+Cardápio por QR Code. O servidor roda na Cloudflare e os dados ficam no Supabase.
 
-- **Cliente** lê o QR Code da mesa, o cardápio abre já na mesa certa (sem cadastro), monta o pedido e envia.
-- **Garçom** recebe na hora, com notificação no celular (app instalável/PWA), só das mesas dele. Marca "Enviado à cozinha" e depois "Entregue". O cliente vê o status mudar.
-- **Administrador** cria os acessos dos garçons, define quantas mesas existem, distribui as mesas, baixa o **PDF com todos os QR Codes** e edita o cardápio (preços, fotos, itens esgotados).
+- **Cliente**: lê o QR Code da mesa e o cardápio abre na mesa certa, sem cadastro. Monta o pedido e envia. Na hora aparece "Pedido enviado", com o status ao vivo: enviado, na cozinha, entregue.
+- **Garçom**: usa um app instalável (PWA). Recebe notificação com o celular bloqueado, só das mesas dele. Toca em "Enviar à cozinha" e depois em "Marcar entregue".
+- **Administrador**: cria os acessos dos garçons, define quantas mesas existem e distribui as mesas. Também baixa o **PDF com todos os QR Codes** e edita o cardápio (preços, fotos e itens esgotados).
 
 ## Endereços
 
@@ -14,86 +14,128 @@ Sistema de cardápio por QR Code que roda inteiro na Cloudflare.
 | Garçom | `https://SEU-DOMINIO/garcom` |
 | Administrador | `https://SEU-DOMINIO/admin` |
 
-## Como fica rápido com 160 mesas
+## Arquitetura
 
-- Tudo roda nos servidores da Cloudflare mais próximos do cliente (Workers), sem servidor próprio.
-- A página da mesa já vem com o cardápio embutido: **uma única requisição** (~30 KB) e o cardápio aparece. Sem framework, sem build.
-- O cardápio fica em memória por 15 s em cada servidor, então 160 mesas abrindo juntas não batem no banco.
-- Pedidos são validados e gravados no D1 com uma consulta; os preços são recalculados no servidor (o cliente não consegue alterar preço).
-- Garçons recebem por WebSocket com hibernação (Durable Object), que não custa nada enquanto está parado, e por Web Push.
-- Fotos são reduzidas no navegador do admin para ~900 px WebP antes de subir, e ficam no cache da borda.
-- Teste local: 160 pedidos simultâneos de mesas diferentes foram aceitos em menos de 1 segundo; 320 aberturas de cardápio simultâneas, também abaixo de 1 segundo.
+```
+Celular do cliente ──► Cloudflare Worker ──► Hyperdrive (pool) ──► Supabase Postgres
+                         │  ├─ cardápio em cache na memória (15 s)
+                         │  ├─ R2: fotos dos produtos (cache na borda)
+                         │  └─ Durable Object "Hub": WebSocket ao vivo para garçons e admin
+                         └─► Web Push (notificação no celular do garçom)
+```
 
-## Publicar na Cloudflare (uma vez só)
+- **Supabase** guarda usuários, sessões, mesas, cardápio, pedidos e inscrições de notificação (`supabase/migrations`). O RLS fica ligado e sem políticas, então as chaves públicas do Supabase não leem nada. Só o servidor acessa, pela conexão do Hyperdrive.
+- **Hyperdrive** mantém o pool de conexões com o Supabase perto do servidor da Cloudflare. Sem ele, cada pedido abriria uma conexão nova até o banco.
+- **Velocidade com 160 mesas**:
+  - a página da mesa já vem com o cardápio dentro, numa requisição só;
+  - quando muitas mesas abrem ao mesmo tempo, o servidor faz uma consulta só ao banco;
+  - o código da mesa fica em cache por 30 s;
+  - o pedido grava com uma consulta.
+- **Teste local**, com Postgres 16 e o pool simulado: 160 pedidos simultâneos de mesas diferentes foram aceitos em cerca de 1 s, e 320 aberturas de cardápio simultâneas também levaram cerca de 1 s.
 
-Precisa do Node 18+ e da conta Cloudflare onde já está o site.
+## Publicar (uma vez só)
+
+Precisa do Node 18+, da conta Cloudflare e de um projeto no Supabase.
+
+### 1. Supabase: criar as tabelas
+
+No painel do Supabase, abra **SQL Editor** e rode, nesta ordem:
+
+1. `supabase/migrations/20261217120000_estrutura.sql` (tabelas e as 160 mesas)
+2. `supabase/migrations/20261217120100_cardapio.sql` (o cardápio da Buena Carne)
+
+Com a CLI do Supabase, `supabase db push` faz o mesmo.
+
+### 2. Cloudflare: conexão com o Supabase (Hyperdrive)
+
+No Supabase, vá em **Connect** e copie a string de conexão do **Session pooler** (porta 5432). O Hyperdrive não funciona com o *Transaction pooler* (porta 6543).
 
 ```bash
 npm install
 npx wrangler login
 
-# 1) Banco de dados — copie o "database_id" que aparecer para o wrangler.jsonc
-npx wrangler d1 create buena-carne-db
+npx wrangler hyperdrive create buena-supabase --caching-disabled \
+  --connection-string="postgres://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+```
 
-# 2) Bucket para as fotos dos produtos
+Copie o `id` que aparecer para `wrangler.jsonc`, no campo `hyperdrive[0].id`.
+
+**Importante:** use `--caching-disabled`. Com o cache ligado, a lista de pedidos do garçom pode chegar até 60 s atrasada.
+
+### 3. Fotos, chaves e publicação
+
+```bash
+# bucket das fotos
 npx wrangler r2 bucket create buena-carne-fotos
 
-# 3) Cria as tabelas, as 160 mesas e o cardápio
-npm run db:remoto
-
-# 4) Chaves das notificações (rode e siga as duas linhas que ele imprime)
+# chaves das notificações (rode e cole os dois comandos que ele imprime)
 npm run vapid
 
-# 5) Chave para criar o administrador (invente uma senha forte)
+# chave para criar o administrador (invente uma senha forte)
 npx wrangler secret put SETUP_KEY
 
-# 6) Publicar
 npm run deploy
 ```
 
-Depois, no painel da Cloudflare, em **Workers & Pages → buena-carne-cardapio → Settings → Domains & Routes**, adicione um domínio próprio, por exemplo `pedidos.buenacarne.com.br`. **Faça isso antes de imprimir os QR Codes**, porque o link impresso usa o endereço em que o admin estiver aberto.
+Em `wrangler.jsonc`, troque `VAPID_SUBJECT` por um e-mail real de contato. A Apple recusa notificações sem esse campo.
 
-Em `wrangler.jsonc`, troque também `VAPID_SUBJECT` por um e-mail de contato real.
+### 4. Domínio
+
+No painel da Cloudflare, vá em **Workers & Pages → buena-carne-cardapio → Settings → Domains & Routes** e adicione, por exemplo, `pedidos.buenacarne.com.br`. **Faça isso antes de baixar o PDF dos QR Codes**, porque o link impresso usa o endereço em que o admin está aberto.
 
 ## Primeiro acesso
 
-1. Abra `/admin`. Como ainda não existe administrador, aparece a tela "Criar a conta do administrador". Informe a `SETUP_KEY` do passo 5 e crie seu usuário.
-2. **Garçons**: crie um acesso para cada garçom.
-3. **Mesas e QR Codes**: confirme a quantidade (já vem 160), distribua as mesas (ex.: 1 a 20 → João) e clique em **Baixar PDF com os QR Codes**. Sai em A4, 6 por folha, com linha de corte.
-4. Cada garçom abre `/garcom` no celular, entra com o usuário dele e toca em **Ativar**.
-   - **Android (Chrome)**: aceite a notificação. Pode instalar pelo menu "Adicionar à tela inicial".
-   - **iPhone (iOS 16.4+)**: primeiro *Compartilhar → Adicionar à Tela de Início*, abra pelo ícone e então ative. No iPhone a notificação só funciona com o app instalado.
+1. Abra `/admin`. Aparece "Criar a conta do administrador". Informe a `SETUP_KEY` e crie o seu usuário.
+2. Em **Garçons**, crie um acesso para cada garçom.
+3. Em **Mesas e QR Codes**, confira a quantidade, distribua as mesas (por exemplo, de 1 a 20 para o João) e baixe o PDF.
+4. Cada garçom abre `/garcom` no celular, entra e toca em **Ativar**. Depois, **Testar aviso** confirma que a notificação chega.
+   - **Android (Chrome)**: aceitar a notificação basta.
+   - **iPhone (iOS 16.4 ou mais novo)**: primeiro Compartilhar → Adicionar à Tela de Início. Depois abra pelo ícone e ative.
 5. Em **Garçons**, a coluna "Notificações" mostra quem já ativou.
+
+### Se o teste de notificação não chegar
+
+O botão **Testar aviso** mostra o motivo:
+
+- *"O servidor está sem as chaves de notificação"*: faltam os segredos `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_JWK` (passo 3).
+- *"Este aparelho ainda não está inscrito"*: toque em Ativar de novo.
+- *"O serviço de notificação recusou (código 403)"*: as chaves VAPID foram trocadas depois que o aparelho se inscreveu. Basta abrir o app de novo, que ele se inscreve outra vez sozinho.
+- *Teste enviado, mas nada aparece*: confira se o celular está em modo Foco ou "Não perturbe". No iPhone, confira também se o app foi aberto pelo ícone da Tela de Início.
 
 ## Regras do dia a dia
 
-- Pedido de mesa **sem garçom** aparece para todos os garçons; qualquer um pode assumir.
-- Um garçom não consegue alterar pedido de mesa de outro garçom. O admin vê e altera tudo.
+- Pedido de mesa **sem garçom** aparece para todos os garçons, e qualquer um pode assumir.
+- Um garçom não altera pedido da mesa de outro garçom. O admin vê e altera tudo.
 - O garçom vê os pedidos das últimas 16 horas.
-- A mesma mesa só pode enviar um novo pedido a cada 5 segundos (evita toque duplo).
-- Item esgotado: em **Cardápio**, desligue "Disponível". Some do cardápio em até 15 s.
-- Se um QR Code vazar ou for fotografado e usado fora, clique em **Novo QR** na mesa: o código antigo para de funcionar. Imprima de novo só aquela mesa (o PDF sai com todas; imprima a página dela).
+- A mesma mesa só envia um novo pedido a cada 5 segundos, para evitar toque duplo.
+- Item esgotado: em **Cardápio**, desligue "Disponível". Ele some para os clientes em até 15 s.
+- QR Code vazado: na mesa, use **Novo QR**. O código antigo para de funcionar.
 
 ## Desenvolvimento local
 
 ```bash
 npm install
-cp .dev.vars.exemplo .dev.vars   # e preencha as chaves (npm run vapid)
-npm run db:local
-npm run dev                      # http://localhost:8787/admin
+cp .dev.vars.exemplo .dev.vars        # preencha com: npm run vapid
+# Postgres local em 127.0.0.1:54322 (supabase start, ou um Postgres qualquer nessa porta)
+psql "postgres://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/migrations/20261217120000_estrutura.sql
+psql "postgres://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/migrations/20261217120100_cardapio.sql
+npm run dev                           # http://localhost:8787/admin
 ```
 
 ## Estrutura
 
 ```
-src/index.js       rotas da API, páginas e regras dos pedidos
-src/auth.js        login, sessões, senhas (PBKDF2)
-src/push.js        notificações Web Push (criptografia RFC 8291 + VAPID), sem dependências
-src/hub.js         Durable Object de tempo real (WebSocket com hibernação)
-public/mesa.html   tela do cliente (HTML, CSS e JS num arquivo só)
-public/garcom.html app do garçom (PWA)
-public/admin.html  painel do administrador
-public/sw.js       service worker das notificações
-migrations/        banco: estrutura + 160 mesas + cardápio
-scripts/           gerador do cardápio e das chaves VAPID
+src/index.js          rotas, páginas, regras de pedido e painel admin
+src/db.js             conexão com o Supabase via Hyperdrive (postgres.js)
+src/auth.js           login, sessões e senhas (PBKDF2)
+src/push.js           Web Push (criptografia RFC 8291 + VAPID), sem dependências
+src/hub.js            Durable Object de tempo real (WebSocket com hibernação)
+public/ui.css         sistema visual: tokens claro/escuro, componentes, movimento acessível
+public/mesa.html      tela do cliente (o servidor embute o ui.css e o cardápio)
+public/garcom.html    app do garçom (PWA)
+public/admin.html     painel do administrador
+public/app.js         código compartilhado entre garçom e admin
+public/sw.js          service worker das notificações
+supabase/migrations/  estrutura do banco + cardápio
+.claude/skills/       skills de design usadas no projeto (ver CLAUDE.md)
 ```

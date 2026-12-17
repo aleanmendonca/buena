@@ -3,115 +3,207 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#5E1621">
 <link rel="icon" href="/icons/icon-192.png">
 <title>Administração · Buena Carne</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/ui.css">
+<style>
+/* Grade editorial (skill agency-grid-layout-minimal): 12 colunas, títulos grandes,
+   rótulos pequenos em caixa alta, linhas finas no lugar de cartões. */
+:root { --side: 232px; --page: 1240px; }
+body { background: var(--bg-cell); }
+@media (prefers-color-scheme: dark) { body { background: #0b0b0c; } }
+.shell { display: grid; grid-template-columns: var(--side) 1fr; min-height: 100dvh; }
+.side { position: sticky; top: 0; height: 100dvh; padding: 28px 16px; border-right: .5px solid var(--separator); background: var(--bg-grouped); display: flex; flex-direction: column; gap: 28px; }
+.side .brand { font-size: 1.5rem; color: var(--accent-text); padding: 0 12px; }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.side nav button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; border-radius: 10px; font-weight: 600; font-size: .9375rem; color: var(--label); text-align: left; }
+.side nav button[aria-current="page"] { background: var(--accent-tint); color: var(--accent-text); }
+.side nav svg { width: 20px; height: 20px; flex: none; }
+.side .foot { margin-top: auto; padding: 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.content { min-width: 0; }
+.page { max-width: var(--page); margin: 0 auto; padding: 40px 40px 80px; }
+.grid12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
+.eyebrow { font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--label-2); }
+.hero { align-items: end; padding-bottom: 28px; border-bottom: .5px solid var(--separator); margin-bottom: 32px; }
+.hero h1 { grid-column: 1 / 9; font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1; font-weight: 700; letter-spacing: -0.035em; }
+.hero .aside { grid-column: 9 / 13; color: var(--label-2); font-size: .9375rem; line-height: 1.45; }
+.conn { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); margin-right: 6px; vertical-align: 1px; }
+.conn.ok { background: #34c759; } .conn.wait { background: #ff9f0a; } .conn.off { background: #ff3b30; }
+
+/* números do dia */
+.kpis { grid-column: 1 / 13; display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: .5px solid var(--separator); margin-bottom: 8px; }
+.kpi { padding: 0 0 24px; }
+.kpi + .kpi { padding-left: 24px; border-left: .5px solid var(--separator); }
+.kpi b { display: block; font-size: 2.25rem; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: 6px; }
+
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 16px 0; }
+.seg-f { display: inline-grid; grid-auto-flow: column; padding: 2px; border-radius: 10px; background: var(--fill); }
+.seg-f button { min-height: 32px; padding: 0 14px; border-radius: 8px; font-size: .875rem; font-weight: 600; color: var(--label-2); }
+.seg-f button[aria-pressed="true"] { background: var(--bg-cell); color: var(--label); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+.toolbar .input { width: 120px; min-height: 36px; }
+
+/* pedidos em linhas na grade */
+.pedidos > article { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; row-gap: 10px; padding: 20px 0; border-bottom: .5px solid var(--separator); align-items: start; }
+.pedidos .c-mesa { grid-column: 1 / 2; }
+.pedidos .c-itens { grid-column: 2 / 8; }
+.pedidos .c-meta { grid-column: 8 / 10; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.pedidos .c-acoes { grid-column: 10 / 13; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.itens { display: flex; flex-direction: column; gap: 6px; }
+.itens li { display: flex; gap: 10px; }
+.itens .q { min-width: 28px; color: var(--accent-text); }
+.itens small { color: var(--label-2); font-size: .9375rem; }
+.itens em { display: block; font-style: normal; color: var(--novo-ink); font-weight: 600; font-size: .9375rem; }
+.recado { margin-top: 8px; color: var(--label-2); font-style: italic; }
+.tot { font-weight: 600; font-variant-numeric: tabular-nums; }
+.livre { color: var(--novo-ink); font-weight: 600; }
+.vazio { padding: 56px 0; color: var(--label-2); }
+
+/* seções de configuração */
+.bloco { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; padding: 28px 0; border-bottom: .5px solid var(--separator); }
+.bloco > .lab { grid-column: 1 / 4; }
+.bloco > .lab h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; margin: 6px 0 6px; }
+.bloco > .lab p { color: var(--label-2); font-size: .9375rem; line-height: 1.45; }
+.bloco > .corpo { grid-column: 4 / 13; min-width: 0; }
+.linha-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.linha-form .field { flex: 1; min-width: 150px; }
+
+table.t { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+table.t th { text-align: left; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--label-2); padding: 0 12px 10px 0; border-bottom: .5px solid var(--separator); }
+table.t td { padding: 12px 12px 12px 0; border-bottom: .5px solid var(--separator); vertical-align: middle; }
+.scroll-x { overflow-x: auto; }
+.grade-mesas { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); border-top: .5px solid var(--separator); border-left: .5px solid var(--separator); }
+.mesa-c { padding: 12px; border-right: .5px solid var(--separator); border-bottom: .5px solid var(--separator); display: flex; flex-direction: column; gap: 8px; }
+.mesa-c .topo { display: flex; justify-content: space-between; align-items: baseline; }
+.mesa-c b { font-size: 1.125rem; font-weight: 700; }
+.mesa-c select { min-height: 36px; padding: 6px 8px; font-size: .9375rem; }
+.mesa-c .acts { display: flex; gap: 12px; font-size: .8125rem; }
+.mesa-c .acts a, .mesa-c .acts button { color: var(--accent-text); font-weight: 600; font-size: .8125rem; text-decoration: none; min-height: 24px; }
+
+.cat-bloco { padding: 20px 0; border-bottom: .5px solid var(--separator); }
+.cat-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.cat-h h3 { flex: 1; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.015em; min-width: 180px; }
+.prod { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 16px; align-items: center; padding: 10px 0; border-top: .5px solid var(--separator); }
+.prod .ph { width: 56px; height: 56px; border-radius: 10px; background: var(--fill-2); object-fit: cover; display: grid; place-items: center; color: var(--label-2); font-size: .75rem; overflow: hidden; }
+.prod .ph img { width: 100%; height: 100%; object-fit: cover; }
+.prod.indisp .tx { opacity: .45; }
+.prod .tx b { display: block; font-weight: 600; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: .875rem; font-weight: 600; color: var(--label-2); min-height: 44px; cursor: pointer; }
+.switch input { appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--fill); position: relative; transition: background-color .2s; cursor: pointer; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s var(--ease-out); }
+.switch input:checked { background: #34c759; }
+.switch input:checked::after { transform: translateX(18px); }
+dialog.modal { border: 0; padding: 0; border-radius: 18px; width: min(560px, calc(100% - 24px)); max-height: 90dvh; background: var(--bg-grouped); color: var(--label); }
+dialog.modal::backdrop { background: rgba(0,0,0,.36); }
+.dlg { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.dlg-f { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
+.var-row { display: flex; gap: 8px; }
+.var-row input:first-child { flex: 2; } .var-row input:nth-child(2) { flex: 1; }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 12px; border-right: 0; border-bottom: .5px solid var(--separator); overflow-x: auto; }
+  .side .brand { display: none; }
+  .side nav { flex-direction: row; }
+  .side nav button { white-space: nowrap; }
+  .side .foot { margin: 0 0 0 auto; flex-direction: row; }
+  .page { padding: 24px 16px 60px; }
+  .hero h1, .hero .aside { grid-column: 1 / 13; }
+  .hero .aside { margin-top: 12px; }
+  .kpis { grid-template-columns: repeat(2, 1fr); row-gap: 16px; }
+  .kpi:nth-child(3) { padding-left: 0; border-left: 0; }
+  .pedidos .c-mesa { grid-column: 1 / 3; } .pedidos .c-itens { grid-column: 3 / 13; }
+  .pedidos .c-meta { grid-column: 3 / 13; flex-direction: row; flex-wrap: wrap; align-items: center; } .pedidos .c-acoes { grid-column: 1 / 13; justify-content: flex-start; }
+  .bloco > .lab, .bloco > .corpo { grid-column: 1 / 13; }
+  .bloco > .lab { margin-bottom: 16px; }
+  .prod { grid-template-columns: 56px 1fr; } .prod .switch, .prod .btn { grid-column: 2; justify-self: start; }
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 16px; scrollbar-width: none; }
+  .seg-f button { white-space: nowrap; }
+  .kpi b { font-size: 1.75rem; }
+}
+</style>
 </head>
 <body>
-<div id="setup" class="login" hidden>
-  <form id="formSetup" class="login-box">
-    <div class="marca">Buena Carne<small>Criar a conta do administrador</small></div>
-    <label>Chave de instalação<input name="setupKey" required autocomplete="off"><span class="ajuda">É o valor do segredo SETUP_KEY configurado no Cloudflare.</span></label>
-    <label>Seu nome<input name="name" required></label>
-    <label>Usuário<input name="username" required autocapitalize="none" pattern="[a-zA-Z0-9._\-]{3,40}"></label>
-    <label>Senha<input name="password" type="password" minlength="6" required autocomplete="new-password"></label>
-    <p class="erro-msg" id="setupErr" hidden></p>
-    <button class="btn primario grande">Criar administrador</button>
+<div id="setup" class="auth" hidden>
+  <form id="formSetup" class="auth-box">
+    <header><p class="brand">Buena Carne</p><p class="t-sub">Criar a conta do administrador</p></header>
+    <label class="field">Chave de instalação<input name="setupKey" required autocomplete="off"><span class="hint">É o segredo SETUP_KEY cadastrado na Cloudflare.</span></label>
+    <label class="field">Seu nome<input name="name" required autocomplete="name"></label>
+    <label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9._\-]{3,40}"><span class="hint">Letras, números, ponto ou hífen, sem espaços.</span></label>
+    <label class="field">Senha<input name="password" type="password" minlength="6" required autocomplete="new-password"><span class="hint">Pelo menos 6 caracteres.</span></label>
+    <p class="error-msg" id="setupErr" role="alert" hidden></p>
+    <button class="btn prom lg wide">Criar administrador</button>
   </form>
 </div>
-<div id="login" class="login" hidden>
-  <form id="formLogin" class="login-box">
-    <div class="marca">Buena Carne<small>Administração</small></div>
-    <label>Usuário<input name="username" autocomplete="username" autocapitalize="none" required></label>
-    <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-    <p class="erro-msg" id="loginErr" hidden></p>
-    <button class="btn primario grande">Entrar</button>
+<div id="login" class="auth" hidden>
+  <form id="formLogin" class="auth-box">
+    <header><p class="brand">Buena Carne</p><p class="t-sub">Administração</p></header>
+    <label class="field">Usuário<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="error-msg" id="loginErr" role="alert" hidden></p>
+    <button class="btn prom lg wide">Entrar</button>
   </form>
 </div>
 
-<div id="app" hidden>
-  <header class="bar">
-    <div><div class="bar-t">Administração</div><div class="bar-s"><span class="conn" id="conn"></span><span id="uName"></span></div></div>
-    <button class="btn fantasma claro" id="sair">Sair</button>
-  </header>
-  <nav class="adm-nav" id="nav">
-    <button data-t="pedidos" class="on">Pedidos</button>
-    <button data-t="mesas">Mesas e QR Codes</button>
-    <button data-t="equipe">Garçons</button>
-    <button data-t="cardapio">Cardápio</button>
-  </nav>
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <p class="brand">Buena Carne</p>
+    <nav id="nav" aria-label="Seções">
+      <button data-t="pedidos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2Z"/><path d="M9 9h6M9 13h6"/></svg>Pedidos</button>
+      <button data-t="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></svg>Mesas e QR Codes</button>
+      <button data-t="equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>Garçons</button>
+      <button data-t="cardapio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M9 8h7M9 12h5"/></svg>Cardápio</button>
+    </nav>
+    <div class="foot"><span class="t-foot"><span class="conn" id="conn" aria-hidden="true"></span><span id="uName"></span></span><button class="btn plain" id="sair" style="justify-content:flex-start;padding:0">Sair</button></div>
+  </aside>
 
-  <section class="adm" id="t-pedidos">
-    <div class="stats" id="stats"></div>
-    <div class="filtros">
-      <select id="fStatus" aria-label="Filtrar por status"><option value="abertos">Em andamento</option><option value="novo">Novos</option><option value="cozinha">Na cozinha</option><option value="entregue">Entregues</option><option value="cancelado">Cancelados</option><option value="">Todos</option></select>
-      <input id="fMesa" type="number" min="1" placeholder="Mesa" aria-label="Filtrar por mesa" style="max-width:110px">
-    </div>
-    <div class="pedidos duas" id="lista" style="padding:0"></div>
-  </section>
+  <main class="content">
+    <section class="page" id="t-pedidos">
+      <div class="grid12 hero"><h1>Pedidos</h1><p class="aside"><span class="eyebrow">Hoje</span><br>Tudo o que as mesas pediram nas últimas 16 horas, ao vivo. <span id="connTxt"></span></p></div>
+      <div class="grid12"><div class="kpis" id="kpis"></div></div>
+      <div class="toolbar">
+        <div class="seg-f" role="group" aria-label="Filtrar por situação" id="fStatus">
+          <button data-v="abertos" aria-pressed="true">Em andamento</button><button data-v="novo" aria-pressed="false">Novos</button><button data-v="cozinha" aria-pressed="false">Na cozinha</button><button data-v="entregue" aria-pressed="false">Entregues</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
+        </div>
+        <label class="vh" for="fMesa">Filtrar por mesa</label><input class="input" id="fMesa" type="number" min="1" inputmode="numeric" placeholder="Mesa">
+      </div>
+      <div class="pedidos" id="lista"></div><p class="vazio" id="vazio" hidden>Nenhum pedido com esse filtro.</p>
+    </section>
 
-  <section class="adm" id="t-mesas" hidden>
-    <h2>Mesas e QR Codes</h2>
-    <p class="sub">Cada mesa tem um QR Code próprio. O cliente aponta a câmera e o cardápio já abre na mesa certa, sem cadastro.</p>
-    <div class="painel">
-      <h3>Quantidade de mesas</h3>
-      <form class="linha-form" id="formCount">
-        <label>Mesas no salão<input name="count" type="number" min="1" max="1000" required></label>
-        <button class="btn primario">Salvar quantidade</button>
-        <button type="button" class="btn fantasma" id="btnPdf">Baixar PDF com os QR Codes</button>
-      </form>
-      <p class="ajuda" style="margin-top:8px">O PDF sai em folhas A4 com 6 QR Codes por página, prontos para recortar e colocar nas mesas.</p>
-    </div>
-    <div class="painel">
-      <h3>Distribuir mesas entre os garçons</h3>
-      <form class="linha-form" id="formAssign">
-        <label>Da mesa<input name="from" type="number" min="1" required></label>
-        <label>Até a mesa<input name="to" type="number" min="1" required></label>
-        <label>Garçom<select name="waiter" id="selAssign"></select></label>
-        <button class="btn primario">Aplicar</button>
-      </form>
-    </div>
-    <div class="painel"><h3>Todas as mesas</h3><div class="grade-mesas" id="gradeMesas"></div></div>
-  </section>
+    <section class="page" id="t-mesas" hidden>
+      <div class="grid12 hero"><h1>Mesas e QR Codes</h1><p class="aside"><span class="eyebrow">Salão</span><br>Cada mesa tem um QR Code próprio. O cliente aponta a câmera e o cardápio abre na mesa certa, sem cadastro.</p></div>
+      <div class="bloco"><div class="lab"><span class="eyebrow">01 · Quantidade</span><h2>Mesas no salão</h2><p>Aumente para criar mesas novas. Diminuir desativa as últimas, sem apagar o histórico.</p></div>
+        <div class="corpo"><form class="linha-form" id="formCount"><label class="field">Quantidade de mesas<input name="count" type="number" min="1" max="1000" inputmode="numeric" required></label><button class="btn tint">Salvar quantidade</button></form></div></div>
+      <div class="bloco"><div class="lab"><span class="eyebrow">02 · Imprimir</span><h2>PDF com os QR Codes</h2><p>Folhas A4 com 6 QR Codes cada, com linha de corte. O link usa o endereço que está aberto agora: <b id="origem"></b>.</p></div>
+        <div class="corpo"><button class="btn prom lg" id="btnPdf">Baixar PDF com os QR Codes</button></div></div>
+      <div class="bloco"><div class="lab"><span class="eyebrow">03 · Equipe</span><h2>Distribuir mesas</h2><p>Os pedidos de cada mesa vão só para o garçom dela. Mesas sem garçom avisam todos.</p></div>
+        <div class="corpo"><form class="linha-form" id="formAssign"><label class="field">Da mesa<input name="from" type="number" min="1" inputmode="numeric" required></label><label class="field">Até a mesa<input name="to" type="number" min="1" inputmode="numeric" required></label><label class="field">Garçom<select name="waiter" id="selAssign"></select></label><button class="btn tint">Aplicar</button></form></div></div>
+      <div style="padding-top:28px"><span class="eyebrow">Todas as mesas</span><div class="grade-mesas" id="gradeMesas" style="margin-top:12px"></div></div>
+    </section>
 
-  <section class="adm" id="t-equipe" hidden>
-    <h2>Garçons</h2>
-    <p class="sub">Cada garçom entra com o próprio usuário e recebe só os pedidos das mesas dele. Mesas sem garçom aparecem para todos.</p>
-    <div class="painel">
-      <h3>Novo acesso</h3>
-      <form class="linha-form" id="formUser">
-        <label>Nome<input name="name" required></label>
-        <label>Usuário<input name="username" required autocapitalize="none"></label>
-        <label>Senha<input name="password" required minlength="4"></label>
-        <label>Função<select name="role"><option value="garcom">Garçom</option><option value="admin">Administrador</option></select></label>
-        <button class="btn primario">Criar acesso</button>
-      </form>
-    </div>
-    <div class="painel scroll-x"><table class="t" id="tabUsers"></table></div>
-    <p class="ajuda">O garçom acessa pelo endereço <b id="linkGarcom"></b> e pode instalar o app na tela de início para receber as notificações.</p>
-  </section>
+    <section class="page" id="t-equipe" hidden>
+      <div class="grid12 hero"><h1>Garçons</h1><p class="aside"><span class="eyebrow">Acessos</span><br>O garçom entra em <b id="linkGarcom"></b>, instala o app na tela de início e ativa as notificações.</p></div>
+      <div class="bloco"><div class="lab"><span class="eyebrow">Novo acesso</span><h2>Criar usuário</h2><p>Use um usuário simples, como o primeiro nome.</p></div>
+        <div class="corpo"><form class="linha-form" id="formUser"><label class="field">Nome<input name="name" required></label><label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false"></label><label class="field">Senha<input name="password" required minlength="4"></label><label class="field">Função<select name="role"><option value="garcom">Garçom</option><option value="admin">Administrador</option></select></label><button class="btn prom">Criar acesso</button></form></div></div>
+      <div class="scroll-x" style="padding-top:28px"><table class="t" id="tabUsers"></table></div>
+    </section>
 
-  <section class="adm" id="t-cardapio" hidden>
-    <h2>Cardápio</h2>
-    <p class="sub">Alterações aparecem para os clientes em até 15 segundos. Desligue “Disponível” quando um item acabar.</p>
-    <div class="painel">
-      <form class="linha-form" id="formCat"><label>Nova categoria<input name="name" required placeholder="Ex.: Sobremesas"></label><button class="btn primario">Adicionar categoria</button></form>
-    </div>
-    <div id="cardapio"></div>
-  </section>
+    <section class="page" id="t-cardapio" hidden>
+      <div class="grid12 hero"><h1>Cardápio</h1><p class="aside"><span class="eyebrow">Itens</span><br>As mudanças aparecem para os clientes em até 15 segundos. Quando algo acabar, desligue “Disponível”.</p></div>
+      <form class="linha-form" id="formCat" style="padding-bottom:12px"><label class="field" style="max-width:360px">Nova categoria<input name="name" required placeholder="Ex.: Sobremesas"></label><button class="btn tint">Adicionar categoria</button></form>
+      <div id="cardapio"></div>
+    </section>
+  </main>
 </div>
 
-<dialog id="dlgProd"><form class="dlg" id="formProd" method="dialog"></form></dialog>
+<dialog class="modal" id="dlgProd"><form class="dlg" id="formProd" method="dialog"></form></dialog>
 <input type="file" id="fileImg" accept="image/*" hidden>
-<div class="toast" id="toast" role="status" hidden></div>
+<div class="toast glass" id="toast" role="status" aria-live="polite" popover="manual"></div>
 
 <script src="/app.js"></script>
 <script>
-let me, orders = [], users = [], tables = [], menuAdm = { categories: [], products: [] };
+let me, orders = [], users = [], tables = [], menuAdm = { categories: [], products: [] }, conexao = null, filtro = 'abertos';
+
+setUnauthorizedHandler(() => { conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; $('#loginErr').textContent = 'Sua sessão terminou. Entre de novo.'; $('#loginErr').hidden = false; });
 
 async function start() {
   const r = await api('/api/me');
@@ -121,81 +213,87 @@ async function start() {
   me = r.user;
   $('#app').hidden = false;
   $('#uName').textContent = me.name;
-  $('#linkGarcom').textContent = location.origin + '/garcom';
+  $('#linkGarcom').textContent = location.host + '/garcom';
+  $('#origem').textContent = location.host;
   await Promise.all([loadOrders(), loadUsers()]);
-  live({ onOrder: upsert, onReconnect: loadOrders, onState: (s) => $('#conn').className = 'conn ' + s });
+  conexao = live({ onOrder: upsert, onReconnect: loadOrders, onState: (s) => { $('#conn').className = 'conn ' + s; $('#connTxt').textContent = s === 'off' ? 'Sem conexão, tentando de novo.' : ''; } });
 }
 
-$('#formSetup').onsubmit = async (e) => {
-  e.preventDefault(); const f = e.target;
-  try { await api('/api/setup', { method: 'POST', body: Object.fromEntries(new FormData(f)) }); start(); }
-  catch (err) { $('#setupErr').textContent = err.message; $('#setupErr').hidden = false; }
-};
-$('#formLogin').onsubmit = async (e) => {
-  e.preventDefault(); const f = e.target;
-  try { await api('/api/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); start(); }
-  catch (err) { $('#loginErr').textContent = err.message; $('#loginErr').hidden = false; }
-};
-$('#sair').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+for (const [form, errEl, path] of [['#formSetup', '#setupErr', '/api/setup'], ['#formLogin', '#loginErr', '/api/login']]) {
+  $(form).onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, b = f.querySelector('button'); b.disabled = true;
+    try { await api(path, { method: 'POST', body: Object.fromEntries(new FormData(f)) }); $(errEl).hidden = true; await start(); }
+    catch (err) { $(errEl).textContent = err.message; $(errEl).hidden = false; }
+    b.disabled = false;
+  };
+}
+$('#sair').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; };
 
 $('#nav').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x === b));
-  document.querySelectorAll('section.adm').forEach((s) => s.hidden = s.id !== 't-' + b.dataset.t);
-  if (b.dataset.t === 'mesas') loadTables();
-  if (b.dataset.t === 'equipe') loadUsers();
-  if (b.dataset.t === 'cardapio') loadMenu();
+  document.querySelectorAll('#nav button').forEach((x) => x.toggleAttribute('aria-current', x === b));
+  b.setAttribute('aria-current', 'page');
+  document.querySelectorAll('main > .page').forEach((s) => s.hidden = s.id !== 't-' + b.dataset.t);
+  window.scrollTo({ top: 0 });
+  ({ mesas: loadTables, equipe: loadUsers, cardapio: loadMenu })[b.dataset.t]?.();
 };
 
 // ================= PEDIDOS =================
-async function loadOrders() { orders = (await api('/api/orders')).orders; renderOrders(); }
+async function loadOrders() { try { orders = (await api('/api/orders')).orders; renderOrders(false); } catch (e) { toast(e.message, true); } }
 function upsert(o) {
   const i = orders.findIndex((x) => x.id === o.id);
-  if (i < 0) { orders.unshift(o); if (o.status === 'novo') beep(); } else orders[i] = { ...orders[i], ...o, waiter: o.waiter ?? orders[i].waiter };
-  renderOrders();
+  if (i < 0) { orders.unshift(o); if (o.status === 'novo') beep(); }
+  else orders[i] = { ...orders[i], ...o, waiter: o.waiter ?? orders[i].waiter };
+  renderOrders(true);
 }
-function renderOrders() {
-  const st = $('#fStatus').value, mesa = Number($('#fMesa').value);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const hoje = orders.filter((o) => o.created_at * 1000 >= today.getTime() && o.status !== 'cancelado');
+function renderOrders(animate) {
+  const mesa = Number($('#fMesa').value);
+  const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const hoje = orders.filter((o) => o.created_at * 1000 >= hoje0.getTime() && o.status !== 'cancelado');
   const c = (s) => orders.filter((o) => o.status === s).length;
-  $('#stats').innerHTML = [
-    ['Novos', c('novo')], ['Na cozinha', c('cozinha')], ['Pedidos hoje', hoje.length], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))],
-  ].map(([l, v]) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`).join('');
-  let list = orders.filter((o) => (st === 'abertos' ? ['novo', 'cozinha'].includes(o.status) : !st || o.status === st) && (!mesa || o.table === mesa));
-  $('#lista').innerHTML = list.length ? list.map((o) => `
-    <article class="ped ${o.status}">
-      <div class="ped-h"><div class="ped-mesa"><span>Mesa</span><b>${o.table}</b></div>
-        <div class="ped-meta"><span class="pill st-${o.status}">${STATUS[o.status]}</span><span>nº ${o.id} · ${ago(o.created_at)}</span><span>${o.waiter ? 'Garçom: ' + esc(o.waiter) : (o.waiter_id ? '' : '<span class="tag-livre">mesa sem garçom</span>')}</span></div></div>
-      <ul class="itens">${o.items.map(itemLine).join('')}</ul>
-      ${o.note ? `<p class="recado">“${esc(o.note)}”</p>` : ''}
-      <div class="ped-f"><span class="tot">${brl(o.total)}</span><div class="acoes">
-        ${o.status === 'novo' ? `<button class="btn primario" data-s="cozinha" data-id="${o.id}">Enviado à cozinha</button>` : ''}
-        ${o.status === 'cozinha' ? `<button class="btn primario" data-s="entregue" data-id="${o.id}">Entregue</button>` : ''}
-        ${['novo', 'cozinha'].includes(o.status) ? `<button class="btn fantasma" data-s="cancelado" data-id="${o.id}">Cancelar</button>` : ''}
-      </div></div>
-    </article>`).join('') : '<p class="vazio">Nenhum pedido com esse filtro nas últimas 16 horas.</p>';
+  const kpis = [['Novos', c('novo')], ['Na cozinha', c('cozinha')], ['Pedidos hoje', hoje.length], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))]];
+  if (!$('#kpis').children.length) $('#kpis').innerHTML = kpis.map(([l]) => `<div class="kpi"><span class="eyebrow">${l}</span><b class="num"></b></div>`).join('');
+  [...$('#kpis').children].forEach((el, i) => { const v = String(kpis[i][1]); const b = el.querySelector('b'); if (b.textContent !== v) b.textContent = v; });
+  const list = orders.filter((o) => (filtro === 'abertos' ? ['novo', 'cozinha'].includes(o.status) : !filtro || o.status === filtro) && (!mesa || o.table === mesa));
+  reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at + (o.waiter || ''), render: linhaPedido, animateNew: animate });
+  $('#vazio').hidden = list.length > 0;
 }
-$('#fStatus').onchange = renderOrders; $('#fMesa').oninput = renderOrders;
+function linhaPedido(o) {
+  return `<article aria-label="Mesa ${o.table}, pedido ${o.id}">
+    <div class="c-mesa"><div class="ticket sm" aria-hidden="true"><small>MESA</small><b>${o.table}</b></div></div>
+    <div class="c-itens"><ul class="itens">${o.items.map(itemLine).join('')}</ul>${o.note ? `<p class="recado">“${esc(o.note)}”</p>` : ''}</div>
+    <div class="c-meta"><span class="status st-${o.status}">${STATUS[o.status]}</span><span class="t-foot">nº ${o.id} · ${timeEl(o.created_at)}</span>
+      <span class="t-foot">${o.waiter ? esc(o.waiter) : (o.waiter_id ? '' : '<span class="livre">Mesa sem garçom</span>')}</span><span class="tot">${brl(o.total)}</span></div>
+    <div class="c-acoes">
+      ${['novo', 'cozinha'].includes(o.status) ? `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button>` : ''}
+      ${o.status === 'novo' ? `<button class="btn prom" data-s="cozinha" data-id="${o.id}">Enviar à cozinha</button>` : ''}
+      ${o.status === 'cozinha' ? `<button class="btn prom" data-s="entregue" data-id="${o.id}">Marcar entregue</button>` : ''}
+    </div></article>`;
+}
+$('#fStatus').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  filtro = b.dataset.v;
+  $('#fStatus').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  renderOrders(false);
+};
+$('#fMesa').oninput = () => renderOrders(false);
 $('#lista').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-s]'); if (!b) return;
-  if (b.dataset.s === 'cancelado' && !confirmBtn(b)) return;
+  if (b.dataset.s === 'cancelado' && !confirmBtn(b, 'Confirmar')) return;
   b.disabled = true;
   try { upsert((await api(`/api/orders/${b.dataset.id}`, { method: 'PATCH', body: { status: b.dataset.s } })).order); }
   catch (err) { toast(err.message, true); b.disabled = false; }
 });
-setInterval(() => { if (!$('#t-pedidos').hidden) renderOrders(); }, 30000);
 
 // ================= GARÇONS =================
 async function loadUsers() {
-  users = (await api('/api/admin/waiters')).users;
-  $('#tabUsers').innerHTML = `<tr><th>Nome</th><th>Usuário</th><th>Função</th><th>Mesas</th><th>Notificações</th><th>Ativo</th><th></th></tr>` +
+  try { users = (await api('/api/admin/waiters')).users; } catch (e) { toast(e.message, true); return; }
+  $('#tabUsers').innerHTML = `<thead><tr><th>Nome</th><th>Usuário</th><th>Função</th><th>Mesas</th><th>Notificações</th><th>Ativo</th><th><span class="vh">Ações</span></th></tr></thead><tbody>` +
     users.map((u) => `<tr data-id="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Administrador' : 'Garçom'}</td>
-      <td>${u.tables}</td><td>${u.devices ? u.devices + (u.devices > 1 ? ' aparelhos' : ' aparelho') : '<span style="color:var(--erro)">não ativou</span>'}</td>
-      <td><input type="checkbox" data-act="active" ${u.active ? 'checked' : ''} ${u.id === me.id ? 'disabled' : ''} aria-label="Ativo"></td>
-      <td style="white-space:nowrap"><button class="btn fantasma" data-act="senha">Trocar senha</button> ${u.id === me.id ? '' : '<button class="btn fantasma perigo" data-act="del">Excluir</button>'}</td></tr>`).join('');
-  const opts = '<option value="">Sem garçom</option>' + users.filter((u) => u.role === 'garcom' && u.active).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
-  $('#selAssign').innerHTML = opts;
+      <td class="num">${u.tables}</td><td>${u.devices ? `${u.devices} ${u.devices > 1 ? 'aparelhos' : 'aparelho'}` : '<span style="color:var(--danger)">Não ativou</span>'}</td>
+      <td><label class="switch"><input type="checkbox" data-act="active" ${u.active ? 'checked' : ''} ${u.id === me.id ? 'disabled' : ''}><span class="vh">Acesso ativo de ${esc(u.name)}</span></label></td>
+      <td style="white-space:nowrap;text-align:right"><button class="btn plain" data-act="senha">Trocar senha</button>${u.id === me.id ? '' : '<button class="btn plain danger" data-act="del">Excluir</button>'}</td></tr>`).join('') + '</tbody>';
+  $('#selAssign').innerHTML = '<option value="">Sem garçom</option>' + users.filter((u) => u.role === 'garcom' && u.active).map((u) => `<option value="${u.id}">${esc(u.name)}</option>`).join('');
 }
 $('#formUser').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
@@ -203,44 +301,47 @@ $('#formUser').onsubmit = async (e) => {
   catch (err) { toast(err.message, true); }
 };
 $('#tabUsers').addEventListener('click', async (e) => {
-  const el = e.target.closest('[data-act]'); if (!el) return;
+  const el = e.target.closest('[data-act]'); if (!el || el.type === 'checkbox') return;
   const id = el.closest('tr').dataset.id;
   try {
-    if (el.dataset.act === 'active') await api(`/api/admin/waiters/${id}`, { method: 'PATCH', body: { active: el.checked } });
     if (el.dataset.act === 'senha') {
-      const tr = el.closest('tr'), td = el.parentElement;
-      td.innerHTML = `<form class="linha-form" style="flex-wrap:nowrap"><input name="p" placeholder="Nova senha" minlength="4" required style="width:140px"><button class="btn primario">Salvar</button></form>`;
+      const td = el.parentElement;
+      td.innerHTML = `<form class="linha-form" style="flex-wrap:nowrap;justify-content:flex-end"><label class="vh" for="np${id}">Nova senha</label><input class="input" id="np${id}" name="p" placeholder="Nova senha" minlength="4" required style="width:150px;min-height:36px"><button class="btn tint">Salvar</button></form>`;
       td.querySelector('form').onsubmit = async (ev) => { ev.preventDefault(); try { await api(`/api/admin/waiters/${id}`, { method: 'PATCH', body: { password: ev.target.p.value } }); toast('Senha alterada'); loadUsers(); } catch (err) { toast(err.message, true); } };
       td.querySelector('input').focus();
       return;
     }
-    if (el.dataset.act === 'del') { if (!confirmBtn(el)) return; await api(`/api/admin/waiters/${id}`, { method: 'DELETE' }); toast('Acesso excluído'); }
-    loadUsers();
+    if (el.dataset.act === 'del') { if (!confirmBtn(el, 'Confirmar exclusão')) return; await api(`/api/admin/waiters/${id}`, { method: 'DELETE' }); toast('Acesso excluído'); loadUsers(); }
   } catch (err) { toast(err.message, true); }
+});
+$('#tabUsers').addEventListener('change', async (e) => {
+  if (e.target.dataset.act !== 'active') return;
+  try { await api(`/api/admin/waiters/${e.target.closest('tr').dataset.id}`, { method: 'PATCH', body: { active: e.target.checked } }); toast(e.target.checked ? 'Acesso ativado' : 'Acesso desativado'); }
+  catch (err) { toast(err.message, true); e.target.checked = !e.target.checked; }
 });
 
 // ================= MESAS =================
 async function loadTables() {
   if (!users.length) await loadUsers();
-  tables = (await api('/api/admin/tables')).tables;
+  try { tables = (await api('/api/admin/tables')).tables; } catch (e) { toast(e.message, true); return; }
   const ativas = tables.filter((t) => t.active);
   $('#formCount').count.value = ativas.length ? Math.max(...ativas.map((t) => t.number)) : 0;
   const garcons = users.filter((u) => u.role === 'garcom');
-  $('#gradeMesas').innerHTML = tables.filter((t) => t.active).map((t) => `
-    <div class="mesa-c" data-id="${t.id}"><b>Mesa ${t.number}</b>
-      <select data-act="waiter" aria-label="Garçom da mesa ${t.number}"><option value="">Sem garçom</option>${garcons.map((u) => `<option value="${u.id}" ${u.id === t.waiter_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
-      <div class="acts"><a href="/m/${t.token}" target="_blank" rel="noopener">Abrir</a><button data-act="regen" title="Invalida o QR Code impresso desta mesa">Novo QR</button></div></div>`).join('');
+  $('#gradeMesas').innerHTML = ativas.map((t) => `
+    <div class="mesa-c" data-id="${t.id}"><div class="topo"><b>Mesa ${t.number}</b></div>
+      <label class="vh" for="sm${t.id}">Garçom da mesa ${t.number}</label>
+      <select class="input" id="sm${t.id}" data-act="waiter"><option value="">Sem garçom</option>${garcons.map((u) => `<option value="${u.id}" ${u.id === t.waiter_id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+      <div class="acts"><a href="/m/${t.token}" target="_blank" rel="noopener">Abrir cardápio<span class="vh"> da mesa ${t.number}</span></a><button data-act="regen">Novo QR<span class="vh"> da mesa ${t.number}</span></button></div></div>`).join('');
 }
 $('#gradeMesas').addEventListener('change', async (e) => {
   if (e.target.dataset.act !== 'waiter') return;
-  const id = e.target.closest('.mesa-c').dataset.id;
-  try { await api(`/api/admin/tables/${id}`, { method: 'PATCH', body: { waiter_id: e.target.value || null } }); toast('Mesa atualizada'); }
+  try { await api(`/api/admin/tables/${e.target.closest('.mesa-c').dataset.id}`, { method: 'PATCH', body: { waiter_id: e.target.value || null } }); toast('Mesa atualizada'); }
   catch (err) { toast(err.message, true); }
 });
 $('#gradeMesas').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act="regen"]'); if (!b) return;
-  if (!confirmBtn(b)) return;
-  try { await api(`/api/admin/tables/${b.closest('.mesa-c').dataset.id}`, { method: 'PATCH', body: { regenerate: true } }); toast('Novo QR Code gerado. Imprima de novo esta mesa.'); loadTables(); }
+  if (!confirmBtn(b, 'Confirmar: o QR impresso para de funcionar')) return;
+  try { await api(`/api/admin/tables/${b.closest('.mesa-c').dataset.id}`, { method: 'PATCH', body: { regenerate: true } }); toast('Novo QR Code criado. Imprima esta mesa de novo.'); loadTables(); }
   catch (err) { toast(err.message, true); }
 });
 $('#formCount').onsubmit = async (e) => {
@@ -250,51 +351,46 @@ $('#formCount').onsubmit = async (e) => {
 };
 $('#formAssign').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
-  try { await api('/api/admin/tables/assign', { method: 'POST', body: { from: Number(f.from.value), to: Number(f.to.value), waiter_id: f.waiter.value || null } }); toast('Mesas distribuídas'); loadTables(); loadUsers(); }
+  try { await api('/api/admin/tables/assign', { method: 'POST', body: { from: Number(f.from.value), to: Number(f.to.value), waiter_id: f.waiter.value || null } }); toast(`Mesas ${f.from.value} a ${f.to.value} distribuídas`); loadTables(); loadUsers(); }
   catch (err) { toast(err.message, true); }
 };
 
 function loadScript(src) {
-  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('Falha ao carregar ' + src)); document.head.appendChild(s); });
+  return new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => fail(new Error('Não foi possível carregar ' + src)); document.head.appendChild(s); });
 }
 $('#btnPdf').onclick = async (e) => {
-  const btn = e.currentTarget; btn.disabled = true; const old = btn.textContent; btn.textContent = 'Gerando PDF…';
+  const btn = e.currentTarget; btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Gerando PDF…';
   try {
     if (!window.jspdf) await loadScript('/vendor/jspdf.umd.min.js');
     if (!window.qrcode) await loadScript('/vendor/qrcode.js');
-    if (!tables.length) tables = (await api('/api/admin/tables')).tables;
-    const list = tables.filter((t) => t.active).sort((a, b) => a.number - b.number);
-    gerarPdf(list);
+    tables = (await api('/api/admin/tables')).tables;
+    gerarPdf(tables.filter((t) => t.active).sort((a, b) => a.number - b.number));
   } catch (err) { toast(err.message, true); }
-  btn.disabled = false; btn.textContent = old;
+  btn.disabled = false; btn.innerHTML = old;
 };
 
 function gerarPdf(list) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, H = 297, cols = 2, rows = 3, cw = W / cols, ch = H / rows;
-  const VINHO = [94, 22, 33], OURO = [201, 154, 59];
+  const VINHO = [122, 31, 46], OURO = [217, 171, 79];
   list.forEach((t, i) => {
     const pos = i % (cols * rows);
     if (i && pos === 0) doc.addPage();
     const x = (pos % cols) * cw, y = Math.floor(pos / cols) * ch;
-    // linhas de corte
     doc.setDrawColor(200); doc.setLineWidth(0.2); doc.setLineDashPattern([1.5, 1.5], 0);
     doc.rect(x, y, cw, ch); doc.setLineDashPattern([], 0);
-    // cartão
     const m = 7, cx = x + m, cy = y + m, w = cw - 2 * m, h = ch - 2 * m;
     doc.setFillColor(...VINHO); doc.roundedRect(cx, cy, w, h, 4, 4, 'F');
     doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17);
     doc.text('Buena Carne', cx + 7, cy + 11);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(241, 226, 191);
     doc.text('CHURRASCARIA', cx + 7, cy + 15.5);
-    // selo da mesa
     doc.setFillColor(...OURO); doc.roundedRect(cx + w - 32, cy + 4, 26, 17, 2.5, 2.5, 'F');
-    doc.setTextColor(...VINHO); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
+    doc.setTextColor(59, 15, 23); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
     doc.text('MESA', cx + w - 19, cy + 8.4, { align: 'center' });
     doc.setFont('times', 'bold'); doc.setFontSize(22);
     doc.text(String(t.number), cx + w - 19, cy + 18.4, { align: 'center' });
-    // QR
     const qr = qrcode(0, 'M'); qr.addData(`${location.origin}/m/${t.token}`); qr.make();
     const n = qr.getModuleCount(), size = 47, cell = size / (n + 8), qx = cx + (w - size) / 2, qy = cy + 24;
     doc.setFillColor(255, 255, 255); doc.roundedRect(qx, qy, size, size, 2, 2, 'F');
@@ -310,24 +406,24 @@ function gerarPdf(list) {
 }
 
 // ================= CARDÁPIO =================
-async function loadMenu() { menuAdm = await api('/api/admin/menu'); renderMenuAdm(); }
-function priceSummary(p) { return p.variants.map((v) => (v.n ? v.n + ' ' : '') + brl(v.p)).join(' · '); }
+async function loadMenu() { try { menuAdm = await api('/api/admin/menu'); renderMenuAdm(); } catch (e) { toast(e.message, true); } }
+const priceSummary = (p) => p.variants.map((v) => (v.n ? v.n + ' ' : '') + brl(v.p)).join(' · ');
 function renderMenuAdm() {
-  $('#cardapio').innerHTML = menuAdm.categories.map((c) => {
+  $('#cardapio').innerHTML = menuAdm.categories.map((c, ci) => {
     const prods = menuAdm.products.filter((p) => p.category_id === c.id);
-    return `<div class="painel cat-bloco" data-cat="${c.id}">
-      <div class="cat-h"><h3>${esc(c.name)}</h3>
+    return `<section class="cat-bloco" data-cat="${c.id}" aria-labelledby="ch${c.id}">
+      <div class="cat-h"><h3 id="ch${c.id}">${esc(c.name)}</h3>
         <label class="switch"><input type="checkbox" data-act="catActive" ${c.active ? 'checked' : ''}> Visível</label>
-        <button class="btn fantasma" data-act="catRename">Renomear</button>
-        <button class="btn fantasma" data-act="catUp" aria-label="Subir categoria">↑</button>
-        <button class="btn fantasma perigo" data-act="catDel">Excluir</button>
-        <button class="btn primario" data-act="prodNew">Adicionar produto</button></div>
+        <button class="btn plain" data-act="catRename">Renomear</button>
+        ${ci ? `<button class="btn plain" data-act="catUp">Subir<span class="vh"> ${esc(c.name)}</span></button>` : ''}
+        <button class="btn plain danger" data-act="catDel">Excluir</button>
+        <button class="btn tint" data-act="prodNew">Adicionar produto</button></div>
       ${prods.map((p) => `<div class="prod ${p.available ? '' : 'indisp'}" data-id="${p.id}">
-        <button class="ph" data-act="img" title="${p.image ? 'Trocar foto' : 'Adicionar foto'}">${p.image ? `<img class="ph" src="${esc(p.image)}" alt="">` : 'Foto'}</button>
-        <div class="tx"><b>${esc(p.name)}</b><small>${esc(priceSummary(p))}${p.choice ? ' · ' + esc(p.choice.label) + ': ' + p.choice.items.map(esc).join(', ') : ''}</small></div>
-        <label class="switch"><input type="checkbox" data-act="avail" ${p.available ? 'checked' : ''}> Disponível</label>
-        <button class="btn fantasma" data-act="edit">Editar</button></div>`).join('') || '<p class="ajuda">Nenhum produto nesta categoria.</p>'}
-    </div>`;
+        <button class="ph" data-act="img" aria-label="${p.image ? 'Trocar' : 'Adicionar'} foto de ${esc(p.name)}">${p.image ? `<img src="${esc(p.image)}" alt="">` : 'Foto'}</button>
+        <div class="tx"><b>${esc(p.name)}</b><span class="t-foot">${esc(priceSummary(p))}${p.choice ? ' · ' + esc(p.choice.label) + ': ' + p.choice.items.map(esc).join(', ') : ''}</span></div>
+        <label class="switch"><input type="checkbox" data-act="avail" ${p.available ? 'checked' : ''}> Disponível<span class="vh"> ${esc(p.name)}</span></label>
+        <button class="btn plain" data-act="edit">Editar<span class="vh"> ${esc(p.name)}</span></button></div>`).join('') || '<p class="t-foot" style="padding:8px 0">Nenhum produto nesta categoria.</p>'}
+    </section>`;
   }).join('');
 }
 $('#formCat').onsubmit = async (e) => {
@@ -342,15 +438,15 @@ $('#cardapio').addEventListener('click', async (e) => {
   try {
     switch (el.dataset.act) {
       case 'catRename': { const h = el.closest('.cat-h').querySelector('h3'); const nome = h.textContent;
-        h.innerHTML = `<form style="display:flex;gap:6px"><input value="${esc(nome)}" required><button class="btn primario">Salvar</button></form>`;
-        h.querySelector('form').onsubmit = async (ev) => { ev.preventDefault(); await api(`/api/admin/categories/${catId}`, { method: 'PATCH', body: { name: ev.target[0].value } }); loadMenu(); };
+        h.innerHTML = `<form style="display:flex;gap:8px"><label class="vh" for="rn${catId}">Novo nome</label><input class="input" id="rn${catId}" value="${esc(nome)}" required><button class="btn tint">Salvar</button></form>`;
+        h.querySelector('form').onsubmit = async (ev) => { ev.preventDefault(); await api(`/api/admin/categories/${catId}`, { method: 'PATCH', body: { name: ev.target.querySelector('input').value } }); loadMenu(); };
         h.querySelector('input').select(); return; }
-      case 'catDel': if (!confirmBtn(el)) return; await api(`/api/admin/categories/${catId}`, { method: 'DELETE' }); break;
+      case 'catDel': if (!confirmBtn(el, 'Confirmar: apaga a categoria e os itens')) return; await api(`/api/admin/categories/${catId}`, { method: 'DELETE' }); break;
       case 'catUp': {
         const cats = menuAdm.categories; const i = cats.findIndex((c) => c.id === catId); if (i <= 0) return;
         [cats[i - 1], cats[i]] = [cats[i], cats[i - 1]];
         await Promise.all(cats.map((c, k) => api(`/api/admin/categories/${c.id}`, { method: 'PATCH', body: { sort: k + 1 } }))); break; }
-      case 'prodNew': return openProd({ category_id: catId, name: '', description: '', variants: [{ n: '', p: 0 }], choice: null, available: 1 });
+      case 'prodNew': return openProd({ category_id: catId, name: '', description: '', variants: [{ n: '', p: 0 }], choice: null, available: true });
       case 'edit': return openProd(menuAdm.products.find((p) => p.id === prodId));
       case 'img': imgTarget = prodId; $('#fileImg').value = ''; $('#fileImg').click(); return;
     }
@@ -360,13 +456,13 @@ $('#cardapio').addEventListener('click', async (e) => {
 $('#cardapio').addEventListener('change', async (e) => {
   const el = e.target; if (el.type !== 'checkbox') return;
   try {
-    if (el.dataset.act === 'avail') await api(`/api/admin/products/${el.closest('[data-id]').dataset.id}`, { method: 'PATCH', body: { available: el.checked } });
+    if (el.dataset.act === 'avail') { await api(`/api/admin/products/${el.closest('[data-id]').dataset.id}`, { method: 'PATCH', body: { available: el.checked } }); el.closest('.prod').classList.toggle('indisp', !el.checked); }
     if (el.dataset.act === 'catActive') await api(`/api/admin/categories/${el.closest('[data-cat]').dataset.cat}`, { method: 'PATCH', body: { active: el.checked } });
-    loadMenu();
-  } catch (err) { toast(err.message, true); }
+    toast(el.checked ? 'Visível no cardápio' : 'Escondido do cardápio');
+  } catch (err) { toast(err.message, true); el.checked = !el.checked; }
 });
 
-// Foto: reduz no navegador para ~900px WebP antes de enviar (abre rápido no celular do cliente)
+// Foto: reduzida no navegador para ~900 px WebP antes de enviar
 $('#fileImg').onchange = async (e) => {
   const file = e.target.files[0]; if (!file || !imgTarget) return;
   try {
@@ -389,33 +485,29 @@ function parsePreco(s) {
 }
 function openProd(p) {
   const f = $('#formProd');
-  const varRow = (v = { n: '', p: 0 }) => `<div class="var-row"><input data-n placeholder="Tamanho (ex.: 500 g) — deixe vazio se for preço único" value="${esc(v.n)}"><input data-p type="text" inputmode="decimal" placeholder="Preço" value="${v.p ? (v.p / 100).toFixed(2).replace('.', ',') : ''}" required></div>`;
-  f.innerHTML = `<h3>${p.id ? 'Editar produto' : 'Novo produto'}</h3>
-    <label>Categoria<select name="category_id">${menuAdm.categories.map((c) => `<option value="${c.id}" ${c.id === p.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-    <label>Nome<input name="name" value="${esc(p.name)}" required maxlength="80"></label>
-    <label>Descrição<textarea name="description" rows="2" maxlength="300">${esc(p.description)}</textarea></label>
-    <div><label style="margin-bottom:6px">Preços <span class="ajuda">Use mais de uma linha para tamanhos (ex.: 1 kg, 800 g, 500 g)</span></label><div id="vars" style="display:flex;flex-direction:column;gap:8px">${p.variants.map(varRow).join('')}</div>
-      <button type="button" class="btn fantasma" id="addVar" style="margin-top:8px">+ Outro tamanho</button></div>
-    <label>Escolha obrigatória <span class="ajuda">Opcional. Ex.: Sabor: Cajá, Caju, Abacaxi</span>
-      <div class="var-row"><input name="chLabel" placeholder="Título (ex.: Sabor)" value="${esc(p.choice?.label || '')}"><input name="chItems" placeholder="Opções separadas por vírgula" value="${esc(p.choice?.items.join(', ') || '')}" style="flex:2"></div></label>
+  const varRow = (v = { n: '', p: 0 }) => `<div class="var-row"><input class="input" data-n aria-label="Tamanho" placeholder="Tamanho (vazio = preço único)" value="${esc(v.n)}"><input class="input num" data-p aria-label="Preço" inputmode="decimal" placeholder="Preço" value="${v.p ? (v.p / 100).toFixed(2).replace('.', ',') : ''}" required></div>`;
+  f.innerHTML = `<h2 class="t-title2">${p.id ? 'Editar produto' : 'Novo produto'}</h2>
+    <label class="field">Categoria<select name="category_id">${menuAdm.categories.map((c) => `<option value="${c.id}" ${c.id === p.category_id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label class="field">Nome<input name="name" value="${esc(p.name)}" required maxlength="80"></label>
+    <label class="field">Descrição<textarea name="description" rows="2" maxlength="300">${esc(p.description)}</textarea></label>
+    <div class="field">Preços <span class="hint">Mais de uma linha para tamanhos, como 1 kg, 800 g e 500 g.</span><div id="vars" style="display:flex;flex-direction:column;gap:8px">${p.variants.map(varRow).join('')}</div>
+      <button type="button" class="btn plain" id="addVar" style="align-self:flex-start;padding:0">Adicionar tamanho</button></div>
+    <div class="field">Escolha obrigatória <span class="hint">Opcional. Por exemplo, Sabor: Cajá, Caju, Abacaxi.</span>
+      <div class="var-row"><input class="input" name="chLabel" aria-label="Título da escolha" placeholder="Título, como Sabor" value="${esc(p.choice?.label || '')}"><input class="input" name="chItems" aria-label="Opções" placeholder="Opções separadas por vírgula" value="${esc(p.choice?.items.join(', ') || '')}" style="flex:2"></div></div>
     <label class="switch"><input type="checkbox" name="available" ${p.available ? 'checked' : ''}> Disponível</label>
-    <div class="dlg-f">${p.id ? '<button type="button" class="btn fantasma perigo" id="delProd" style="margin-right:auto">Excluir</button>' : ''}${p.image ? '<button type="button" class="btn fantasma" id="delImg">Remover foto</button>' : ''}
-      <button type="button" class="btn fantasma" value="x" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn primario" value="ok">Salvar</button></div>`;
-  $('#addVar', f).onclick = () => $('#vars', f).insertAdjacentHTML('beforeend', varRow());
-  if (p.id) $('#delProd', f).onclick = async (e) => { if (!confirmBtn(e.target)) return; await api(`/api/admin/products/${p.id}`, { method: 'DELETE' }); $('#dlgProd').close(); loadMenu(); };
+    <div class="dlg-f">${p.id ? '<button type="button" class="btn plain danger" id="delProd" style="margin-right:auto">Excluir produto</button>' : ''}${p.image ? '<button type="button" class="btn plain" id="delImg">Remover foto</button>' : ''}
+      <button type="button" class="btn gray" onclick="this.closest('dialog').close()">Cancelar</button><button class="btn prom">Salvar</button></div>`;
+  $('#addVar', f).onclick = () => { $('#vars', f).insertAdjacentHTML('beforeend', varRow()); $('#vars', f).lastElementChild.querySelector('input').focus(); };
+  if (p.id) $('#delProd', f).onclick = async (e) => { if (!confirmBtn(e.target, 'Confirmar exclusão')) return; await api(`/api/admin/products/${p.id}`, { method: 'DELETE' }); $('#dlgProd').close(); loadMenu(); };
   if (p.image) $('#delImg', f).onclick = async () => { await api(`/api/admin/products/${p.id}/image`, { method: 'DELETE' }); $('#dlgProd').close(); loadMenu(); };
   f.onsubmit = async (e) => {
     e.preventDefault();
-    const variants = [...f.querySelectorAll('.var-row')].filter((r) => r.querySelector('[data-p]'))
-      .map((r) => ({ n: r.querySelector('[data-n]').value.trim(), p: parsePreco(r.querySelector('[data-p]').value) }))
-      .filter((v) => Number.isFinite(v.p));
+    const variants = [...f.querySelectorAll('#vars .var-row')].map((r) => ({ n: r.querySelector('[data-n]').value.trim(), p: parsePreco(r.querySelector('[data-p]').value) })).filter((v) => Number.isFinite(v.p));
     const items = f.chItems.value.split(',').map((s) => s.trim()).filter(Boolean);
     const body = { category_id: Number(f.category_id.value), name: f.name.value, description: f.description.value, variants,
       choice: items.length ? { label: f.chLabel.value || 'Opção', items } : null, available: f.available.checked };
-    try {
-      await api(p.id ? `/api/admin/products/${p.id}` : '/api/admin/products', { method: p.id ? 'PATCH' : 'POST', body });
-      $('#dlgProd').close(); toast('Produto salvo'); loadMenu();
-    } catch (err) { toast(err.message, true); }
+    try { await api(p.id ? `/api/admin/products/${p.id}` : '/api/admin/products', { method: p.id ? 'PATCH' : 'POST', body }); $('#dlgProd').close(); toast('Produto salvo'); loadMenu(); }
+    catch (err) { toast(err.message, true); }
   };
   $('#dlgProd').showModal();
 }

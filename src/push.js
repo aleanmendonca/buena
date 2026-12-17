@@ -69,19 +69,18 @@ export function pushEnabled(env) {
   return Boolean(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_JWK);
 }
 
-/** Envia a notificação para todas as inscrições dos usuários indicados. */
-export async function pushToUsers(env, userIds, message) {
-  if (!pushEnabled(env) || !userIds.length) return;
-  const placeholders = userIds.map(() => '?').join(',');
-  const { results } = await env.DB.prepare(
-    `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id IN (${placeholders})`
-  )
-    .bind(...userIds)
-    .all();
+/**
+ * Envia a notificação para todos os aparelhos dos usuários indicados.
+ * Devolve o resultado de cada aparelho (usado no botão "Testar notificação").
+ */
+export async function pushToUsers(env, db, userIds, message) {
+  if (!pushEnabled(env) || !userIds.length) return [];
+  const subs = await db.sql`select id, endpoint, p256dh, auth from push_inscricoes where usuario_id in ${db.sql(userIds)}`;
   const payload = JSON.stringify(message);
   const dead = [];
-  await Promise.all(
-    results.map(async (s) => {
+  const results = await Promise.all(
+    subs.map(async (s) => {
+      const host = new URL(s.endpoint).host;
       try {
         const body = await encryptPayload(payload, s.p256dh, s.auth);
         const res = await fetch(s.endpoint, {
@@ -96,14 +95,15 @@ export async function pushToUsers(env, userIds, message) {
           body,
         });
         if (res.status === 404 || res.status === 410) dead.push(s.id);
+        const detail = res.ok ? '' : (await res.text()).slice(0, 200);
+        if (!res.ok) console.log('push recusado', host, res.status, detail);
+        return { host, status: res.status, ok: res.ok, detail };
       } catch (e) {
-        console.log('push falhou', e?.message);
+        console.log('push falhou', host, e?.message);
+        return { host, status: 0, ok: false, detail: e?.message || 'erro' };
       }
     })
   );
-  if (dead.length) {
-    await env.DB.prepare(`DELETE FROM push_subscriptions WHERE id IN (${dead.map(() => '?').join(',')})`)
-      .bind(...dead)
-      .run();
-  }
+  if (dead.length) await db.sql`delete from push_inscricoes where id in ${db.sql(dead)}`;
+  return results;
 }

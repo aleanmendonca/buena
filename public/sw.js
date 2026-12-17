@@ -1,6 +1,6 @@
 // Service worker do app do garçom: notificações e abertura rápida.
-const CACHE = 'garcom-v1';
-const SHELL = ['/garcom', '/app.css', '/app.js', '/icons/icon-192.png'];
+const CACHE = 'garcom-v2';
+const SHELL = ['/garcom', '/ui.css', '/app.js', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}));

@@ -3,6 +3,7 @@
   "name": "buena-carne-cardapio",
   "main": "src/index.js",
   "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
 
   // Arquivos estáticos (telas do cliente, garçom e admin)
@@ -14,13 +15,15 @@
     "run_worker_first": ["/api/*", "/m/*", "/img/*"]
   },
 
-  // Banco de dados (crie com: npx wrangler d1 create buena-carne-db)
-  "d1_databases": [
+  // Banco de dados: Postgres do Supabase via Hyperdrive (pool de conexões na borda).
+  // Crie com (sem cache de consultas, para os pedidos aparecerem na hora):
+  //   npx wrangler hyperdrive create buena-supabase --caching-disabled \
+  //     --connection-string="postgres://postgres.SEU_PROJETO:SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+  "hyperdrive": [
     {
-      "binding": "DB",
-      "database_name": "buena-carne-db",
-      "database_id": "COLE_AQUI_O_ID_DO_D1",
-      "migrations_dir": "migrations"
+      "binding": "HYPERDRIVE",
+      "id": "COLE_AQUI_O_ID_DO_HYPERDRIVE",
+      "localConnectionString": "postgres://postgres:postgres@127.0.0.1:54322/postgres"
     }
   ],
 

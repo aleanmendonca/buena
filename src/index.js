@@ -1,66 +1,77 @@
-import { json, err, readJson, HttpError, str, int, now, randomToken } from './util.js';
+import { json, err, readJson, HttpError, str, int } from './util.js';
 import {
-  hashPassword, verifyPassword, createSession, getUser, destroySession, requireUser, forgetUserSessions,
+  hashPassword, verifyPassword, createSession, getUser, destroySession, requireUser, forgetUserSessions, sessionCookie,
 } from './auth.js';
 import { pushToUsers, pushEnabled } from './push.js';
 import { Hub, hub, broadcast } from './hub.js';
+import { lazyDb } from './db.js';
 
 export { Hub };
 
 const MENU_TTL = 15_000; // cardápio fica em memória por 15 s em cada servidor
-let menuCache = null;
-let mesaHtml = null;
 const STATUSES = ['novo', 'cozinha', 'entregue', 'cancelado'];
-const OPEN_WINDOW = 16 * 3600; // pedidos das últimas 16 h aparecem para o garçom
+const OPEN_HOURS = 16; // pedidos das últimas 16 h aparecem para o garçom
+let menuCache = null;
+let menuLoading = null; // várias mesas abrindo juntas fazem uma consulta só
+let pageCache = null;
+const tableCache = new Map(); // código do QR -> mesa, por 30 s
 
 export default {
   async fetch(request, env, ctx) {
+    const db = lazyDb(env, ctx);
     try {
-      return await route(request, env, ctx);
+      return await route(request, env, ctx, db);
     } catch (e) {
       if (e instanceof HttpError) return err(e.message, e.status);
       console.error(e);
-      return err('Erro interno, tente de novo', 500);
+      return err('Erro no servidor. Tente de novo em instantes.', 500);
+    } finally {
+      db.close();
     }
   },
 };
 
-async function route(request, env, ctx) {
+// Colunas devolvidas para as telas (nomes curtos usados no front-end)
+const ORDER_COLS = (sql) => sql`
+  p.id, p.mesa_numero as "table", p.garcom_id as waiter_id, p.status, p.itens as items,
+  p.observacao as note, p.total_centavos as total,
+  extract(epoch from p.criado_em)::int as created_at, extract(epoch from p.atualizado_em)::int as updated_at`;
+
+async function route(request, env, ctx, db) {
   const url = new URL(request.url);
   const p = url.pathname;
   const m = request.method;
+  let r;
 
   // ---------- páginas ----------
-  if (p.startsWith('/m/')) return mesaPage(request, env, p.slice(3));
+  if (p.startsWith('/m/')) return mesaPage(request, env, db, p.slice(3));
   if (p === '/' || p === '/garcom' || p === '/garcom/') return asset(env, request, '/garcom.html');
   if (p === '/admin' || p === '/admin/') return asset(env, request, '/admin.html');
-  if (p.startsWith('/img/') && m === 'GET') return image(env, p.slice(5));
-
+  if (p.startsWith('/img/') && m === 'GET') return image(env, ctx, p.slice(5));
   if (!p.startsWith('/api/')) return env.ASSETS.fetch(request);
 
   // ---------- cliente (sem login) ----------
-  let r;
   if ((r = p.match(/^\/api\/t\/([a-z0-9]+)\/orders$/))) {
-    if (m === 'POST') return createOrder(request, env, ctx, r[1]);
-    if (m === 'GET') return tableOrders(env, r[1], url.searchParams.get('ids'));
+    if (m === 'POST') return createOrder(request, env, ctx, db, r[1]);
+    if (m === 'GET') return tableOrders(db, r[1], url.searchParams.get('ids'));
   }
-  if (p === '/api/menu' && m === 'GET') return json(await getMenu(env), 200, { 'cache-control': 'public, max-age=15' });
+  if (p === '/api/menu' && m === 'GET') return json(await getMenu(db), 200, { 'cache-control': 'public, max-age=15' });
 
   // ---------- conta ----------
   if (p === '/api/me') {
-    const user = await getUser(request, env);
+    const user = await getUser(request, db);
     if (user) return json({ user, push: pushEnabled(env) });
-    const admins = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE role='admin'").first('n');
-    return json({ user: null, needsSetup: admins === 0 });
+    const [{ n }] = await db.sql`select count(*)::int n from usuarios where papel = 'admin'`;
+    return json({ user: null, needsSetup: n === 0 });
   }
-  if (p === '/api/setup' && m === 'POST') return setup(request, env);
-  if (p === '/api/login' && m === 'POST') return login(request, env);
+  if (p === '/api/setup' && m === 'POST') return setup(request, env, db);
+  if (p === '/api/login' && m === 'POST') return login(request, db);
   if (p === '/api/logout' && m === 'POST') {
-    await destroySession(request, env);
-    return json({ ok: true }, 200, { 'set-cookie': 'sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
+    await destroySession(request, db);
+    return json({ ok: true }, 200, { 'set-cookie': sessionCookie(request, '', 0) });
   }
 
-  const user = await requireUser(request, env);
+  const user = await requireUser(request, db);
 
   if (p === '/api/ws') {
     if (request.headers.get('upgrade') !== 'websocket') return err('Esperado WebSocket', 426);
@@ -77,30 +88,36 @@ async function route(request, env, ctx) {
     const endpoint = str(b.endpoint, 1000);
     const p256dh = str(b.keys?.p256dh, 200);
     const auth = str(b.keys?.auth, 100);
-    if (!endpoint.startsWith('https://') || !p256dh || !auth) return err('Inscrição inválida');
-    await env.DB.prepare(
-      `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
-       ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`
-    ).bind(user.id, endpoint, p256dh, auth).run();
+    if (!endpoint.startsWith('https://') || !p256dh || !auth) return err('Inscrição de notificação inválida');
+    await db.sql`insert into push_inscricoes (usuario_id, endpoint, p256dh, auth) values (${user.id}, ${endpoint}, ${p256dh}, ${auth})
+      on conflict (endpoint) do update set usuario_id = excluded.usuario_id, p256dh = excluded.p256dh, auth = excluded.auth`;
     return json({ ok: true });
   }
   if (p === '/api/push/test' && m === 'POST') {
-    await pushToUsers(env, [user.id], { title: 'Notificações ativadas', body: 'Você vai receber os pedidos das suas mesas aqui.', url: '/garcom', tag: 'teste' });
-    return json({ ok: true });
+    if (!pushEnabled(env)) return err('O servidor está sem as chaves de notificação (VAPID). Veja o README.', 503);
+    const results = await pushToUsers(env, db, [user.id], {
+      title: 'Teste de notificação', body: 'Tudo certo: os pedidos das suas mesas vão chegar aqui.', url: '/garcom', tag: 'teste',
+    });
+    if (!results.length) return err('Este aparelho ainda não está inscrito. Toque em "Ativar notificações".', 409);
+    const failed = results.filter((x) => !x.ok);
+    if (failed.length === results.length) {
+      return err(`O serviço de notificação recusou (${failed[0].host}, código ${failed[0].status}). ${failed[0].detail}`.trim(), 502);
+    }
+    return json({ ok: true, devices: results.length, failed: failed.length });
   }
 
   // ---------- garçom ----------
-  if (p === '/api/orders' && m === 'GET') return listOrders(env, user, url.searchParams);
-  if ((r = p.match(/^\/api\/orders\/(\d+)$/)) && m === 'PATCH') return updateOrder(request, env, ctx, user, int(r[1]));
+  if (p === '/api/orders' && m === 'GET') return listOrders(db, user);
+  if ((r = p.match(/^\/api\/orders\/(\d+)$/)) && m === 'PATCH') return updateOrder(request, env, ctx, db, user, int(r[1]));
   if (p === '/api/my-tables') {
-    const { results } = await env.DB.prepare('SELECT number FROM tables WHERE waiter_id = ? AND active = 1 ORDER BY number').bind(user.id).all();
-    return json({ tables: results.map((t) => t.number) });
+    const rows = await db.sql`select numero from mesas where garcom_id = ${user.id} and ativa order by numero`;
+    return json({ tables: rows.map((t) => t.numero) });
   }
 
   // ---------- administrador ----------
   if (p.startsWith('/api/admin/')) {
     if (user.role !== 'admin') return err('Acesso restrito ao administrador', 403);
-    return adminRoute(request, env, url, p.slice(11), m);
+    return adminRoute(request, env, db, p.slice(11), m);
   }
 
   return err('Não encontrado', 404);
@@ -114,22 +131,24 @@ async function asset(env, request, path) {
 }
 
 // ======================= CARDÁPIO =======================
-async function getMenu(env, fresh = false) {
-  if (!fresh && menuCache && menuCache.until > Date.now()) return menuCache.data;
-  const [cats, prods] = await env.DB.batch([
-    env.DB.prepare('SELECT id, name FROM categories WHERE active = 1 ORDER BY sort, id'),
-    env.DB.prepare('SELECT id, category_id c, name, description d, variants, choice, image FROM products WHERE available = 1 ORDER BY sort, id'),
-  ]);
-  const byCat = new Map(cats.results.map((c) => [c.id, { id: c.id, name: c.name, items: [] }]));
-  for (const pr of prods.results) {
-    const cat = byCat.get(pr.c);
-    if (!cat) continue;
-    cat.items.push({
-      id: pr.id, name: pr.name, d: pr.d, img: pr.image || null,
-      v: JSON.parse(pr.variants), ch: pr.choice ? JSON.parse(pr.choice) : null,
-    });
+async function getMenu(db) {
+  if (menuCache && menuCache.until > Date.now()) return menuCache.data;
+  if (!menuLoading) menuLoading = loadMenu(db).finally(() => (menuLoading = null));
+  return menuLoading;
+}
+
+async function loadMenu(db) {
+  const rows = await db.sql`
+    select c.id cid, c.nome cnome, p.id, p.nome, p.descricao, p.variacoes, p.escolha, p.foto
+    from categorias c join produtos p on p.categoria_id = c.id
+    where c.ativa and p.disponivel
+    order by c.ordem, c.id, p.ordem, p.id`;
+  const cats = new Map();
+  for (const x of rows) {
+    if (!cats.has(x.cid)) cats.set(x.cid, { id: x.cid, name: x.cnome, items: [] });
+    cats.get(x.cid).items.push({ id: x.id, name: x.nome, d: x.descricao, img: x.foto || null, v: x.variacoes, ch: x.escolha || null });
   }
-  const data = { categories: [...byCat.values()].filter((c) => c.items.length) };
+  const data = { categories: [...cats.values()] };
   menuCache = { data, until: Date.now() + MENU_TTL };
   return data;
 }
@@ -138,51 +157,74 @@ function invalidateMenu() {
   menuCache = null;
 }
 
-async function tableByToken(env, token) {
-  return env.DB.prepare('SELECT id, number, waiter_id, active FROM tables WHERE token = ?').bind(token).first();
+async function tableByCode(db, code) {
+  const hit = tableCache.get(code);
+  if (hit && hit.until > Date.now()) return hit.table;
+  const [table] = await db.sql`select numero, ativa from mesas where codigo = ${code}`;
+  if (tableCache.size > 5000) tableCache.clear();
+  tableCache.set(code, { table: table || null, until: Date.now() + 30_000 });
+  return table || null;
 }
 
-async function mesaPage(request, env, token) {
-  if (!/^[a-z0-9]{6,32}$/.test(token)) return new Response('Mesa não encontrada', { status: 404 });
-  const [table, menu] = await Promise.all([tableByToken(env, token), getMenu(env)]);
-  if (!table || !table.active) {
-    return new Response('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><p style="font:18px system-ui;padding:24px">Este QR Code não está ativo. Chame um garçom.</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
-  }
-  if (!mesaHtml) mesaHtml = await (await env.ASSETS.fetch(new Request(new URL('/mesa.html', request.url)))).text();
-  const boot = JSON.stringify({ token, mesa: table.number, menu }).replace(/</g, '\\u003c');
-  const html = mesaHtml.replace('/*BOOT*/null', boot);
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+async function loadPage(env, request) {
+  if (pageCache) return pageCache;
+  const [html, css] = await Promise.all(
+    ['/mesa.html', '/ui.css'].map(async (f) => (await env.ASSETS.fetch(new Request(new URL(f, request.url)))).text())
+  );
+  pageCache = html.replace('/*UI_CSS*/', css);
+  return pageCache;
+}
+
+async function mesaPage(request, env, db, code) {
+  if (!/^[a-z0-9]{6,32}$/.test(code)) return notActive();
+  const [table, menu, html] = await Promise.all([
+    tableByCode(db, code),
+    getMenu(db),
+    loadPage(env, request),
+  ]);
+  if (!table || !table.ativa) return notActive();
+  const boot = JSON.stringify({ token: code, mesa: table.numero, menu }).replace(/</g, '\\u003c');
+  return new Response(html.replace('/*BOOT*/null', boot), {
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+function notActive() {
+  return new Response(
+    '<!doctype html><html lang="pt-BR"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Buena Carne</title>' +
+      '<body style="font:17px/1.4 -apple-system,system-ui,sans-serif;padding:32px 20px;max-width:480px;margin:auto">' +
+      '<h1 style="font-size:22px">Este QR Code não está ativo</h1><p>Chame um garçom para fazer o pedido.</p></body></html>',
+    { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }
+  );
 }
 
 // ======================= PEDIDOS =======================
-async function createOrder(request, env, ctx, token) {
+async function createOrder(request, env, ctx, db, code) {
   const body = await readJson(request, 32 * 1024);
-  const table = await env.DB.prepare(
-    `SELECT t.id, t.number, t.waiter_id, t.active,
-       (SELECT created_at FROM orders o WHERE o.table_id = t.id ORDER BY o.id DESC LIMIT 1) last_at
-     FROM tables t WHERE t.token = ?`
-  ).bind(token).first();
-  if (!table || !table.active) return err('Mesa não encontrada', 404);
-  if (table.last_at && now() - table.last_at < 5) return err('Aguarde alguns segundos antes de enviar outro pedido', 429);
+  const [[table], menu] = await Promise.all([
+    db.sql`select m.id, m.numero, m.garcom_id, m.ativa,
+             (select extract(epoch from now() - p.criado_em) from pedidos p where p.mesa_id = m.id order by p.id desc limit 1) as since
+           from mesas m where m.codigo = ${code}`,
+    getMenu(db),
+  ]);
+  if (!table || !table.ativa) return err('Mesa não encontrada', 404);
+  if (table.since !== null && Number(table.since) < 5) return err('Aguarde alguns segundos antes de enviar outro pedido', 429);
 
-  const menu = await getMenu(env);
   const products = new Map();
   for (const c of menu.categories) for (const it of c.items) products.set(it.id, it);
-
   if (!Array.isArray(body.items) || !body.items.length) return err('O pedido está vazio');
-  if (body.items.length > 40) return err('Pedido grande demais, divida em dois');
+  if (body.items.length > 40) return err('Pedido grande demais. Divida em dois.');
   const items = [];
   let total = 0;
   for (const raw of body.items) {
     const pr = products.get(int(raw.id));
-    if (!pr) return err('Um dos itens não está mais disponível. Atualize a página.', 409);
-    const vi = int(raw.v ?? 0);
-    const variant = pr.v[vi];
-    if (!variant) return err(`Escolha uma opção para ${pr.name}`);
+    if (!pr) return err('Um dos itens acabou de sair do cardápio. Atualize a página.', 409);
+    const variant = pr.v[int(raw.v ?? 0)];
+    if (!variant) return err(`Escolha o tamanho de ${pr.name}`);
     let choice = '';
     if (pr.ch) {
       choice = str(raw.ch, 60);
-      if (!pr.ch.items.includes(choice)) return err(`Escolha ${pr.ch.label.toLowerCase()} para ${pr.name}`);
+      if (!pr.ch.items.includes(choice)) return err(`Escolha ${pr.ch.label.toLowerCase()} de ${pr.name}`);
     }
     const qty = int(raw.q);
     if (!(qty >= 1 && qty <= 50)) return err('Quantidade inválida');
@@ -191,28 +233,25 @@ async function createOrder(request, env, ctx, token) {
   }
   const note = str(body.note, 280);
 
-  const order = await env.DB.prepare(
-    `INSERT INTO orders (table_id, table_number, waiter_id, items, note, total_cents) VALUES (?, ?, ?, ?, ?, ?)
-     RETURNING id, created_at`
-  ).bind(table.id, table.number, table.waiter_id, JSON.stringify(items), note, total).first();
+  const [order] = await db.sql`
+    insert into pedidos (mesa_id, mesa_numero, garcom_id, itens, observacao, total_centavos)
+    values (${table.id}, ${table.numero}, ${table.garcom_id}, ${db.sql.json(items)}, ${note}, ${total})
+    returning id, extract(epoch from criado_em)::int as created_at`;
 
-  const full = { id: order.id, table: table.number, waiter_id: table.waiter_id, status: 'novo', items, note, total, created_at: order.created_at, updated_at: order.created_at };
-  ctx.waitUntil(notifyNewOrder(env, full));
+  const full = { id: order.id, table: table.numero, waiter_id: table.garcom_id, status: 'novo', items, note, total, created_at: order.created_at, updated_at: order.created_at };
+  ctx.waitUntil(notifyNewOrder(env, db, full));
   return json({ order: { id: order.id, status: 'novo', created_at: order.created_at, total } }, 201);
 }
 
-async function notifyNewOrder(env, order) {
+async function notifyNewOrder(env, db, order) {
   const tags = ['admin', order.waiter_id ? `waiter:${order.waiter_id}` : 'garcons'];
-  let targets;
-  if (order.waiter_id) targets = [order.waiter_id];
-  else {
-    const { results } = await env.DB.prepare("SELECT id FROM users WHERE role = 'garcom' AND active = 1").all();
-    targets = results.map((u) => u.id);
-  }
+  const targets = order.waiter_id
+    ? [order.waiter_id]
+    : (await db.sql`select id from usuarios where papel = 'garcom' and ativo`).map((u) => u.id);
   const summary = order.items.map((i) => `${i.q}× ${i.name}${i.v ? ` (${i.v})` : ''}`).join(', ');
   await Promise.all([
     broadcast(env, tags, { type: 'order', order }),
-    pushToUsers(env, targets, {
+    pushToUsers(env, db, targets, {
       title: `Mesa ${order.table} · novo pedido`,
       body: summary.length > 160 ? summary.slice(0, 157) + '…' : summary,
       tag: `pedido-${order.id}`,
@@ -221,138 +260,116 @@ async function notifyNewOrder(env, order) {
   ]);
 }
 
-async function tableOrders(env, token, idsParam) {
+async function tableOrders(db, code, idsParam) {
   const ids = String(idsParam || '').split(',').map(int).filter((n) => n > 0).slice(0, 30);
   if (!ids.length) return json({ orders: [] });
-  const { results } = await env.DB.prepare(
-    `SELECT o.id, o.status, o.updated_at FROM orders o JOIN tables t ON t.id = o.table_id
-     WHERE t.token = ? AND o.id IN (${ids.map(() => '?').join(',')})`
-  ).bind(token, ...ids).all();
-  return json({ orders: results });
+  const rows = await db.sql`
+    select p.id, p.status from pedidos p join mesas m on m.id = p.mesa_id
+    where m.codigo = ${code} and p.id in ${db.sql(ids)}`;
+  return json({ orders: rows });
 }
 
-function rowToOrder(o) {
-  return {
-    id: o.id, table: o.table_number, waiter_id: o.waiter_id, waiter: o.waiter || null, status: o.status,
-    items: JSON.parse(o.items), note: o.note, total: o.total_cents, created_at: o.created_at, updated_at: o.updated_at,
-  };
+async function listOrders(db, user) {
+  const rows = user.role === 'admin'
+    ? await db.sql`select ${ORDER_COLS(db.sql)}, u.nome as waiter from pedidos p left join usuarios u on u.id = p.garcom_id
+        where p.criado_em > now() - ${OPEN_HOURS + ' hours'}::interval order by p.id desc limit 500`
+    : await db.sql`select ${ORDER_COLS(db.sql)} from pedidos p
+        where p.criado_em > now() - ${OPEN_HOURS + ' hours'}::interval and (p.garcom_id = ${user.id} or p.garcom_id is null)
+        order by p.id desc limit 300`;
+  return json({ orders: rows, now: Math.floor(Date.now() / 1000) });
 }
 
-async function listOrders(env, user, params) {
-  const since = now() - OPEN_WINDOW;
-  let stmt;
-  if (user.role === 'admin') {
-    stmt = env.DB.prepare(
-      `SELECT o.*, u.name waiter FROM orders o LEFT JOIN users u ON u.id = o.waiter_id
-       WHERE o.created_at > ? ORDER BY o.id DESC LIMIT 500`
-    ).bind(since);
-  } else {
-    stmt = env.DB.prepare(
-      `SELECT o.* FROM orders o WHERE o.created_at > ? AND (o.waiter_id = ? OR o.waiter_id IS NULL)
-       ORDER BY o.id DESC LIMIT 300`
-    ).bind(since, user.id);
-  }
-  const { results } = await stmt.all();
-  return json({ orders: results.map(rowToOrder), now: now() });
-}
-
-async function updateOrder(request, env, ctx, user, id) {
+async function updateOrder(request, env, ctx, db, user, id) {
   const b = await readJson(request);
   if (!STATUSES.includes(b.status)) return err('Status inválido');
-  const order = await env.DB.prepare('SELECT * FROM orders WHERE id = ?').bind(id).first();
-  if (!order) return err('Pedido não encontrado', 404);
-  if (user.role !== 'admin' && order.waiter_id && order.waiter_id !== user.id) return err('Este pedido é de outra mesa', 403);
-  const updated = await env.DB.prepare(
-    'UPDATE orders SET status = ?, updated_at = ?, handled_by = ? WHERE id = ? RETURNING *'
-  ).bind(b.status, now(), user.id, id).first();
-  const out = rowToOrder(updated);
-  ctx.waitUntil(broadcast(env, ['admin', out.waiter_id ? `waiter:${out.waiter_id}` : 'garcons'], { type: 'order', order: out }));
-  return json({ order: out });
+  const [current] = await db.sql`select garcom_id from pedidos where id = ${id}`;
+  if (!current) return err('Pedido não encontrado', 404);
+  if (user.role !== 'admin' && current.garcom_id && current.garcom_id !== user.id) return err('Este pedido é de uma mesa de outro garçom', 403);
+  const [order] = await db.sql`
+    update pedidos p set status = ${b.status}, atualizado_em = now(), atendido_por = ${user.id}
+    where p.id = ${id} returning ${ORDER_COLS(db.sql)}`;
+  ctx.waitUntil(broadcast(env, ['admin', order.waiter_id ? `waiter:${order.waiter_id}` : 'garcons'], { type: 'order', order }));
+  return json({ order });
 }
 
 // ======================= CONTA =======================
-async function setup(request, env) {
+const USERNAME = /^[a-z0-9._-]{3,40}$/;
+
+async function setup(request, env, db) {
   const b = await readJson(request);
-  if (!env.SETUP_KEY) return err('Defina o segredo SETUP_KEY no Cloudflare antes de criar o administrador', 500);
+  if (!env.SETUP_KEY) return err('Defina o segredo SETUP_KEY na Cloudflare antes de criar o administrador', 500);
   if (str(b.setupKey) !== env.SETUP_KEY) return err('Chave de instalação incorreta', 403);
-  const admins = await env.DB.prepare("SELECT COUNT(*) n FROM users WHERE role='admin'").first('n');
-  if (admins > 0) return err('O administrador já foi criado', 409);
   const name = str(b.name, 60), username = str(b.username, 40).toLowerCase(), password = String(b.password || '');
-  if (!name || !/^[a-z0-9._-]{3,40}$/.test(username) || password.length < 6) return err('Preencha nome, usuário (sem espaços) e senha com 6+ caracteres');
-  const u = await env.DB.prepare("INSERT INTO users (name, username, pass_hash, role) VALUES (?, ?, ?, 'admin') RETURNING id")
-    .bind(name, username, await hashPassword(password)).first();
-  const s = await createSession(env, u.id);
-  return json({ ok: true }, 200, { 'set-cookie': s.cookie });
+  if (!name || !USERNAME.test(username) || password.length < 6) return err('Preencha nome, usuário (sem espaços) e senha com 6 ou mais caracteres');
+  const [{ n }] = await db.sql`select count(*)::int n from usuarios where papel = 'admin'`;
+  if (n > 0) return err('O administrador já foi criado', 409);
+  const [u] = await db.sql`insert into usuarios (nome, usuario, senha_hash, papel) values (${name}, ${username}, ${await hashPassword(password)}, 'admin') returning id`;
+  return json({ ok: true }, 200, { 'set-cookie': await createSession(db.sql, request, u.id) });
 }
 
-async function login(request, env) {
+async function login(request, db) {
   const b = await readJson(request);
   const username = str(b.username, 40).toLowerCase();
-  const user = await env.DB.prepare('SELECT id, pass_hash, active FROM users WHERE username = ?').bind(username).first();
-  if (!user || !user.active || !(await verifyPassword(String(b.password || ''), user.pass_hash))) {
+  const [user] = await db.sql`select id, senha_hash, ativo from usuarios where usuario = ${username}`;
+  if (!user || !user.ativo || !(await verifyPassword(String(b.password || ''), user.senha_hash))) {
     return err('Usuário ou senha incorretos', 401);
   }
-  const s = await createSession(env, user.id);
-  return json({ ok: true }, 200, { 'set-cookie': s.cookie });
+  return json({ ok: true }, 200, { 'set-cookie': await createSession(db.sql, request, user.id) });
 }
 
 // ======================= ADMIN =======================
-async function adminRoute(request, env, url, p, m) {
+async function adminRoute(request, env, db, p, m) {
+  const sql = db.sql;
   let r;
-  const DB = env.DB;
 
   // ----- garçons -----
   if (p === 'waiters' && m === 'GET') {
-    const { results } = await DB.prepare(
-      `SELECT u.id, u.name, u.username, u.role, u.active,
-         (SELECT COUNT(*) FROM tables t WHERE t.waiter_id = u.id AND t.active = 1) tables,
-         (SELECT COUNT(*) FROM push_subscriptions s WHERE s.user_id = u.id) devices
-       FROM users u ORDER BY u.role, u.name`
-    ).all();
-    return json({ users: results });
+    const users = await sql`
+      select u.id, u.nome as name, u.usuario as username, u.papel as role, u.ativo as active,
+        (select count(*)::int from mesas t where t.garcom_id = u.id and t.ativa) as tables,
+        (select count(*)::int from push_inscricoes s where s.usuario_id = u.id) as devices
+      from usuarios u order by u.papel, u.nome`;
+    return json({ users });
   }
   if (p === 'waiters' && m === 'POST') {
     const b = await readJson(request);
     const name = str(b.name, 60), username = str(b.username, 40).toLowerCase(), password = String(b.password || '');
     const role = b.role === 'admin' ? 'admin' : 'garcom';
     if (!name) return err('Informe o nome');
-    if (!/^[a-z0-9._-]{3,40}$/.test(username)) return err('Usuário precisa ter 3+ letras ou números, sem espaços');
+    if (!USERNAME.test(username)) return err('O usuário precisa ter 3 ou mais letras ou números, sem espaços');
     if (password.length < 4) return err('A senha precisa ter pelo menos 4 caracteres');
-    const exists = await DB.prepare('SELECT 1 FROM users WHERE username = ?').bind(username).first();
+    const [exists] = await sql`select 1 from usuarios where usuario = ${username}`;
     if (exists) return err('Esse usuário já existe');
-    await DB.prepare('INSERT INTO users (name, username, pass_hash, role) VALUES (?, ?, ?, ?)')
-      .bind(name, username, await hashPassword(password), role).run();
+    await sql`insert into usuarios (nome, usuario, senha_hash, papel) values (${name}, ${username}, ${await hashPassword(password)}, ${role})`;
     return json({ ok: true }, 201);
   }
   if ((r = p.match(/^waiters\/(\d+)$/))) {
     const id = int(r[1]);
     if (m === 'PATCH') {
       const b = await readJson(request);
-      const stmts = [];
-      if (b.name !== undefined) stmts.push(DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(str(b.name, 60), id));
-      if (b.active !== undefined) {
-        stmts.push(DB.prepare('UPDATE users SET active = ? WHERE id = ?').bind(b.active ? 1 : 0, id));
-        if (!b.active) stmts.push(DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id));
-      }
-      if (b.password) {
-        if (String(b.password).length < 4) return err('A senha precisa ter pelo menos 4 caracteres');
-        stmts.push(DB.prepare('UPDATE users SET pass_hash = ? WHERE id = ?').bind(await hashPassword(String(b.password)), id));
-        stmts.push(DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id));
-      }
-      if (stmts.length) await DB.batch(stmts);
+      const hash = b.password ? await hashPassword(String(b.password)) : null;
+      if (b.password && String(b.password).length < 4) return err('A senha precisa ter pelo menos 4 caracteres');
+      await sql.begin(async (t) => {
+        if (b.name !== undefined) await t`update usuarios set nome = ${str(b.name, 60)} where id = ${id}`;
+        if (b.active !== undefined) {
+          await t`update usuarios set ativo = ${!!b.active} where id = ${id}`;
+          if (!b.active) await t`delete from sessoes where usuario_id = ${id}`;
+        }
+        if (hash) {
+          await t`update usuarios set senha_hash = ${hash} where id = ${id}`;
+          await t`delete from sessoes where usuario_id = ${id}`;
+        }
+      });
       forgetUserSessions();
       return json({ ok: true });
     }
     if (m === 'DELETE') {
-      const u = await DB.prepare('SELECT role FROM users WHERE id = ?').bind(id).first();
-      if (u?.role === 'admin') {
-        const n = await DB.prepare("SELECT COUNT(*) n FROM users WHERE role='admin' AND active = 1").first('n');
+      const [u] = await sql`select papel from usuarios where id = ${id}`;
+      if (u?.papel === 'admin') {
+        const [{ n }] = await sql`select count(*)::int n from usuarios where papel = 'admin' and ativo`;
         if (n <= 1) return err('Não dá para excluir o único administrador');
       }
-      await DB.batch([
-        DB.prepare('UPDATE tables SET waiter_id = NULL WHERE waiter_id = ?').bind(id),
-        DB.prepare('DELETE FROM users WHERE id = ?').bind(id),
-      ]);
+      await sql`delete from usuarios where id = ${id}`;
       forgetUserSessions();
       return json({ ok: true });
     }
@@ -360,22 +377,18 @@ async function adminRoute(request, env, url, p, m) {
 
   // ----- mesas -----
   if (p === 'tables' && m === 'GET') {
-    const { results } = await DB.prepare(
-      'SELECT t.id, t.number, t.token, t.waiter_id, t.active FROM tables t ORDER BY t.number'
-    ).all();
-    return json({ tables: results });
+    const tables = await sql`select id, numero as number, codigo as token, garcom_id as waiter_id, ativa as active from mesas order by numero`;
+    return json({ tables });
   }
+  if (p.startsWith('tables')) tableCache.clear();
   if (p === 'tables/count' && m === 'POST') {
     const b = await readJson(request);
     const count = int(b.count);
     if (!(count >= 1 && count <= 1000)) return err('Informe de 1 a 1000 mesas');
-    const max = (await DB.prepare('SELECT COALESCE(MAX(number), 0) n FROM tables').first('n')) || 0;
-    const stmts = [];
-    for (let n = max + 1; n <= count; n++) {
-      stmts.push(DB.prepare('INSERT INTO tables (number, token) VALUES (?, ?)').bind(n, randomToken(8).toLowerCase().replace(/[^a-z0-9]/g, 'x')));
-    }
-    stmts.push(DB.prepare('UPDATE tables SET active = CASE WHEN number <= ? THEN 1 ELSE 0 END').bind(count));
-    for (let i = 0; i < stmts.length; i += 100) await DB.batch(stmts.slice(i, i + 100));
+    await sql.begin(async (t) => {
+      await t`insert into mesas (numero) select g from generate_series(1, ${count}::int) g on conflict (numero) do nothing`;
+      await t`update mesas set ativa = (numero <= ${count})`;
+    });
     return json({ ok: true });
   }
   if (p === 'tables/assign' && m === 'POST') {
@@ -383,34 +396,31 @@ async function adminRoute(request, env, url, p, m) {
     const from = int(b.from), to = int(b.to);
     const waiter = b.waiter_id ? int(b.waiter_id) : null;
     if (!(from >= 1 && to >= from)) return err('Informe o intervalo de mesas, por exemplo 1 a 20');
-    await DB.prepare('UPDATE tables SET waiter_id = ? WHERE number BETWEEN ? AND ?').bind(waiter, from, to).run();
+    await sql`update mesas set garcom_id = ${waiter} where numero between ${from} and ${to}`;
     return json({ ok: true });
   }
   if ((r = p.match(/^tables\/(\d+)$/)) && m === 'PATCH') {
     const b = await readJson(request);
     const id = int(r[1]);
-    if (b.waiter_id !== undefined) await DB.prepare('UPDATE tables SET waiter_id = ? WHERE id = ?').bind(b.waiter_id ? int(b.waiter_id) : null, id).run();
-    if (b.regenerate) await DB.prepare('UPDATE tables SET token = ? WHERE id = ?').bind(randomToken(8).toLowerCase().replace(/[^a-z0-9]/g, 'x'), id).run();
+    if (b.waiter_id !== undefined) await sql`update mesas set garcom_id = ${b.waiter_id ? int(b.waiter_id) : null} where id = ${id}`;
+    if (b.regenerate) await sql`update mesas set codigo = substr(replace(gen_random_uuid()::text, '-', ''), 1, 12) where id = ${id}`;
     return json({ ok: true });
   }
 
   // ----- cardápio -----
   if (p === 'menu' && m === 'GET') {
-    const [cats, prods] = await DB.batch([
-      DB.prepare('SELECT * FROM categories ORDER BY sort, id'),
-      DB.prepare('SELECT * FROM products ORDER BY sort, id'),
+    const [categories, products] = await Promise.all([
+      sql`select id, nome as name, ordem as sort, ativa as active from categorias order by ordem, id`,
+      sql`select id, categoria_id as category_id, nome as name, descricao as description, variacoes as variants,
+            escolha as choice, foto as image, disponivel as available, ordem as sort from produtos order by ordem, id`,
     ]);
-    return json({
-      categories: cats.results,
-      products: prods.results.map((x) => ({ ...x, variants: JSON.parse(x.variants), choice: x.choice ? JSON.parse(x.choice) : null })),
-    });
+    return json({ categories, products });
   }
   if (p === 'categories' && m === 'POST') {
     const b = await readJson(request);
     const name = str(b.name, 60);
     if (!name) return err('Informe o nome da categoria');
-    const sort = (await DB.prepare('SELECT COALESCE(MAX(sort), 0) + 1 s FROM categories').first('s')) || 1;
-    await DB.prepare('INSERT INTO categories (name, sort) VALUES (?, ?)').bind(name, sort).run();
+    await sql`insert into categorias (nome, ordem) values (${name}, (select coalesce(max(ordem), 0) + 1 from categorias))`;
     invalidateMenu();
     return json({ ok: true }, 201);
   }
@@ -418,22 +428,22 @@ async function adminRoute(request, env, url, p, m) {
     const id = int(r[1]);
     if (m === 'PATCH') {
       const b = await readJson(request);
-      if (b.name !== undefined) await DB.prepare('UPDATE categories SET name = ? WHERE id = ?').bind(str(b.name, 60), id).run();
-      if (b.active !== undefined) await DB.prepare('UPDATE categories SET active = ? WHERE id = ?').bind(b.active ? 1 : 0, id).run();
-      if (b.sort !== undefined) await DB.prepare('UPDATE categories SET sort = ? WHERE id = ?').bind(int(b.sort) || 0, id).run();
+      if (b.name !== undefined) await sql`update categorias set nome = ${str(b.name, 60)} where id = ${id}`;
+      if (b.active !== undefined) await sql`update categorias set ativa = ${!!b.active} where id = ${id}`;
+      if (b.sort !== undefined) await sql`update categorias set ordem = ${int(b.sort) || 0} where id = ${id}`;
     } else if (m === 'DELETE') {
-      await DB.batch([DB.prepare('DELETE FROM products WHERE category_id = ?').bind(id), DB.prepare('DELETE FROM categories WHERE id = ?').bind(id)]);
+      await sql`delete from categorias where id = ${id}`;
     }
     invalidateMenu();
     return json({ ok: true });
   }
   if (p === 'products' && m === 'POST') {
-    const b = await readJson(request);
-    const data = cleanProduct(b);
-    const sort = (await DB.prepare('SELECT COALESCE(MAX(sort), 0) + 1 s FROM products WHERE category_id = ?').bind(data.category_id).first('s')) || 1;
-    const row = await DB.prepare(
-      'INSERT INTO products (category_id, name, description, variants, choice, available, sort) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id'
-    ).bind(data.category_id, data.name, data.description, data.variants, data.choice, data.available, sort).first();
+    const d = cleanProduct(await readJson(request));
+    const [row] = await sql`
+      insert into produtos (categoria_id, nome, descricao, variacoes, escolha, disponivel, ordem)
+      values (${d.category_id}, ${d.name}, ${d.description}, ${sql.json(d.variants)}, ${d.choice ? sql.json(d.choice) : null}, ${d.available},
+              (select coalesce(max(ordem), 0) + 1 from produtos where categoria_id = ${d.category_id}))
+      returning id`;
     invalidateMenu();
     return json({ ok: true, id: row.id }, 201);
   }
@@ -442,16 +452,15 @@ async function adminRoute(request, env, url, p, m) {
     if (m === 'PATCH') {
       const b = await readJson(request);
       if (Object.keys(b).length === 1 && 'available' in b) {
-        await DB.prepare('UPDATE products SET available = ? WHERE id = ?').bind(b.available ? 1 : 0, id).run();
+        await sql`update produtos set disponivel = ${!!b.available} where id = ${id}`;
       } else {
         const d = cleanProduct(b);
-        await DB.prepare('UPDATE products SET category_id = ?, name = ?, description = ?, variants = ?, choice = ?, available = ? WHERE id = ?')
-          .bind(d.category_id, d.name, d.description, d.variants, d.choice, d.available, id).run();
+        await sql`update produtos set categoria_id = ${d.category_id}, nome = ${d.name}, descricao = ${d.description},
+          variacoes = ${sql.json(d.variants)}, escolha = ${d.choice ? sql.json(d.choice) : null}, disponivel = ${d.available} where id = ${id}`;
       }
     } else if (m === 'DELETE') {
-      const pr = await DB.prepare('SELECT image FROM products WHERE id = ?').bind(id).first();
-      if (pr?.image && env.IMAGES) await env.IMAGES.delete(pr.image.replace('/img/', ''));
-      await DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
+      const [pr] = await sql`delete from produtos where id = ${id} returning foto`;
+      if (pr?.foto && env.IMAGES) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
     }
     invalidateMenu();
     return json({ ok: true });
@@ -459,11 +468,11 @@ async function adminRoute(request, env, url, p, m) {
   if ((r = p.match(/^products\/(\d+)\/image$/))) {
     const id = int(r[1]);
     if (!env.IMAGES) return err('Configure o R2 (IMAGES) para enviar fotos', 500);
-    const pr = await DB.prepare('SELECT image FROM products WHERE id = ?').bind(id).first();
+    const [pr] = await sql`select foto from produtos where id = ${id}`;
     if (!pr) return err('Produto não encontrado', 404);
-    if (pr.image) await env.IMAGES.delete(pr.image.replace('/img/', ''));
     if (m === 'DELETE') {
-      await DB.prepare('UPDATE products SET image = NULL WHERE id = ?').bind(id).run();
+      if (pr.foto) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
+      await sql`update produtos set foto = null where id = ${id}`;
       invalidateMenu();
       return json({ ok: true });
     }
@@ -471,10 +480,11 @@ async function adminRoute(request, env, url, p, m) {
       const type = request.headers.get('content-type') || '';
       if (!/^image\/(webp|jpeg|png)$/.test(type)) return err('Envie uma imagem JPG, PNG ou WebP');
       const buf = await request.arrayBuffer();
-      if (buf.byteLength > 2_000_000) return err('Imagem acima de 2 MB');
+      if (buf.byteLength > 2_000_000) return err('A imagem passa de 2 MB');
       const key = `p${id}-${Date.now().toString(36)}.${type.split('/')[1]}`;
       await env.IMAGES.put(key, buf, { httpMetadata: { contentType: type } });
-      await DB.prepare('UPDATE products SET image = ? WHERE id = ?').bind(`/img/${key}`, id).run();
+      if (pr.foto) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
+      await sql`update produtos set foto = ${'/img/' + key} where id = ${id}`;
       invalidateMenu();
       return json({ ok: true, image: `/img/${key}` });
     }
@@ -493,27 +503,26 @@ function cleanProduct(b) {
     .filter((v) => Number.isFinite(v.p) && v.p >= 0)
     .slice(0, 8);
   if (!variants.length) throw new HttpError('Informe o preço');
-  if (variants.length > 1 && variants.some((v) => !v.n)) throw new HttpError('Dê um nome para cada tamanho/opção de preço');
+  if (variants.length > 1 && variants.some((v) => !v.n)) throw new HttpError('Dê um nome para cada tamanho');
   let choice = null;
   if (b.choice && Array.isArray(b.choice.items)) {
     const items = b.choice.items.map((x) => str(x, 40)).filter(Boolean).slice(0, 12);
-    if (items.length) choice = JSON.stringify({ label: str(b.choice.label, 30) || 'Opção', items });
+    if (items.length) choice = { label: str(b.choice.label, 30) || 'Opção', items };
   }
-  return { category_id, name, description: str(b.description, 300), variants: JSON.stringify(variants), choice, available: b.available === false ? 0 : 1 };
+  return { category_id, name, description: str(b.description, 300), variants, choice, available: b.available !== false };
 }
 
-async function image(env, key) {
+async function image(env, ctx, key) {
   if (!env.IMAGES || !/^[a-z0-9.-]+$/i.test(key)) return new Response('Not found', { status: 404 });
-  // Foto fica guardada no cache da borda da Cloudflare: o R2 é lido uma vez só
+  // A foto fica no cache da borda da Cloudflare: o R2 é lido uma vez só
   const cacheKey = new Request(`https://img.cache/${key}`);
-  const cache = caches.default;
-  const hit = await cache.match(cacheKey);
+  const hit = await caches.default.match(cacheKey);
   if (hit) return hit;
   const obj = await env.IMAGES.get(key);
   if (!obj) return new Response('Not found', { status: 404 });
   const res = new Response(obj.body, {
     headers: { 'content-type': obj.httpMetadata?.contentType || 'image/webp', 'cache-control': 'public, max-age=31536000, immutable' },
   });
-  await cache.put(cacheKey, res.clone());
+  ctx.waitUntil(caches.default.put(cacheKey, res.clone()));
   return res;
 }

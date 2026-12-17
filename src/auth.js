@@ -1,8 +1,8 @@
-import { b64u, randomToken, sha256, now, HttpError } from './util.js';
+import { b64u, randomToken, sha256, HttpError } from './util.js';
 
 const ITER = 100000; // limite máximo do PBKDF2 nos Workers
 const SESSION_DAYS = 30;
-const sessionCache = new Map(); // cache curto em memória do isolate
+const sessionCache = new Map(); // cache curto em memória do servidor
 
 export async function hashPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -12,8 +12,8 @@ export async function hashPassword(password) {
 
 export async function verifyPassword(password, stored) {
   const [, iter, salt, hash] = String(stored).split('$');
-  const bits = await pbkdf2(password, b64u.dec(salt), Number(iter));
-  const a = b64u.enc(bits);
+  if (!hash) return false;
+  const a = b64u.enc(await pbkdf2(password, b64u.dec(salt), Number(iter)));
   if (a.length !== hash.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ hash.charCodeAt(i);
@@ -25,16 +25,17 @@ async function pbkdf2(password, salt, iter = ITER) {
   return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256);
 }
 
-export async function createSession(env, userId) {
+/** Cookie só com "Secure" em HTTPS, para o login também funcionar em testes na rede local. */
+export function sessionCookie(request, token, maxAge) {
+  const secure = new URL(request.url).protocol === 'https:' ? ' Secure;' : '';
+  return `sid=${token}; Path=/; HttpOnly;${secure} SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+export async function createSession(sql, request, userId) {
   const token = randomToken(32);
-  const expires = now() + SESSION_DAYS * 86400;
-  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256(token), userId, expires)
-    .run();
-  return {
-    token,
-    cookie: `sid=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
-  };
+  await sql`insert into sessoes (token_hash, usuario_id, expira_em)
+            values (${await sha256(token)}, ${userId}, now() + ${SESSION_DAYS + ' days'}::interval)`;
+  return sessionCookie(request, token, SESSION_DAYS * 86400);
 }
 
 export function readCookie(request, name) {
@@ -46,36 +47,33 @@ export function readCookie(request, name) {
   return null;
 }
 
-export async function getUser(request, env) {
+export async function getUser(request, db) {
   const token = readCookie(request, 'sid');
   if (!token) return null;
   const hit = sessionCache.get(token);
   if (hit && hit.until > Date.now()) return hit.user;
-  const user = await env.DB.prepare(
-    `SELECT u.id, u.name, u.username, u.role FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1`
-  )
-    .bind(await sha256(token), now())
-    .first();
+  const [user] = await db.sql`
+    select u.id, u.nome as name, u.usuario as username, u.papel as role
+    from sessoes s join usuarios u on u.id = s.usuario_id
+    where s.token_hash = ${await sha256(token)} and s.expira_em > now() and u.ativo`;
   if (sessionCache.size > 2000) sessionCache.clear();
-  sessionCache.set(token, { user, until: Date.now() + 30_000 });
-  return user;
+  sessionCache.set(token, { user: user || null, until: Date.now() + 30_000 });
+  return user || null;
 }
 
-export async function destroySession(request, env) {
+export async function destroySession(request, db) {
   const token = readCookie(request, 'sid');
   if (!token) return;
   sessionCache.delete(token);
-  await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+  await db.sql`delete from sessoes where token_hash = ${await sha256(token)}`;
 }
 
 export function forgetUserSessions() {
   sessionCache.clear();
 }
 
-export async function requireUser(request, env, role) {
-  const user = await getUser(request, env);
+export async function requireUser(request, db) {
+  const user = await getUser(request, db);
   if (!user) throw new HttpError('Faça login para continuar', 401);
-  if (role && user.role !== role) throw new HttpError('Acesso restrito ao administrador', 403);
   return user;
 }

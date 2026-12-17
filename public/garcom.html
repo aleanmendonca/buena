@@ -3,122 +3,187 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#5E1621">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/garcom.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Garçom">
-<title>Garçom · Buena Carne</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/app.css">
+<title>Pedidos · Buena Carne</title>
+<link rel="stylesheet" href="/ui.css">
+<style>
+.top { padding: calc(12px + env(safe-area-inset-top)) 20px 8px; max-width: 640px; margin: 0 auto; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.top .t-foot { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.conn { width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); flex: none; }
+.conn.ok { background: #34c759; } .conn.wait { background: #ff9f0a; } .conn.off { background: #ff3b30; }
+.alerta { margin: 8px 16px 4px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--bg-cell); font-size: .9375rem; max-width: 608px; }
+@media (min-width: 672px) { .alerta { margin: 8px auto 4px; } }
+.alerta-row { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+main { max-width: 640px; margin: 0 auto; padding: 12px 0 calc(110px + env(safe-area-inset-bottom)); }
+.lista { display: flex; flex-direction: column; gap: 16px; padding: 0 16px; }
+.ped { background: var(--bg-cell); border-radius: var(--radius-md); overflow: hidden; }
+.ped-h { display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; }
+.ped-h .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.ped-h .tot { align-self: flex-start; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ped-h .meta .t-foot { display: flex; gap: 6px; flex-wrap: wrap; }
+.itens { padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 1.0625rem; }
+.itens li { display: flex; gap: 10px; }
+.itens .q { min-width: 30px; color: var(--accent-text); }
+.itens small { color: var(--label-2); font-size: .9375rem; }
+.itens em { display: block; font-style: normal; font-size: .9375rem; color: var(--novo-ink); font-weight: 600; }
+.recado { margin: 0 16px 12px; padding: 10px 12px; border-radius: 10px; background: var(--fill-2); font-size: .9375rem; }
+.ped-f { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px 16px 14px; border-top: .5px solid var(--separator); }
+.ped-f:empty { display: none; }
+.ped-f .btn { padding: 0 10px; }
+.livre { color: var(--novo-ink); font-weight: 600; }
+.vazio { text-align: center; padding: 56px 32px; color: var(--label-2); }
+.vazio svg { width: 44px; height: 44px; color: var(--label-3); margin-bottom: 10px; }
+</style>
 </head>
 <body>
-<div id="login" class="login" hidden>
-  <form id="formLogin" class="login-box">
-    <div class="marca">Buena Carne<small>Acesso do garçom</small></div>
-    <label>Usuário<input name="username" autocomplete="username" autocapitalize="none" required></label>
-    <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
-    <p class="erro-msg" id="loginErr" hidden></p>
-    <button class="btn primario grande">Entrar</button>
+<div id="login" class="auth" hidden>
+  <form id="formLogin" class="auth-box">
+    <header><p class="brand">Buena Carne</p><p class="t-sub">Entre com o seu usuário de garçom</p></header>
+    <div class="list" style="padding:4px 0">
+      <label class="field" style="padding:8px 16px">Usuário<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label class="field" style="padding:8px 16px 12px">Senha<input name="password" type="password" autocomplete="current-password" required></label>
+    </div>
+    <p class="error-msg" id="loginErr" role="alert" hidden></p>
+    <button class="btn prom lg wide">Entrar</button>
   </form>
 </div>
 
 <div id="app" hidden>
-  <header class="bar">
+  <header class="top">
     <div>
-      <div class="bar-t">Olá, <span id="uName"></span></div>
-      <div class="bar-s"><span class="conn" id="conn"></span><span id="mesas"></span></div>
+      <h1 class="t-large" id="titulo">Novos</h1>
+      <p class="t-foot"><span class="conn" id="conn" aria-hidden="true"></span><span id="connTxt">Conectando…</span><span aria-hidden="true">·</span><span id="mesas"></span></p>
     </div>
-    <button class="btn fantasma claro" id="sair">Sair</button>
+    <div style="display:flex;gap:4px;margin-top:6px">
+      <button class="btn plain" id="btnTestePush" hidden>Testar aviso</button>
+      <button class="btn plain" id="sair">Sair</button>
+    </div>
   </header>
+  <div class="alerta" id="pushBox" role="status" hidden></div>
+  <main><div class="lista" id="lista" role="tabpanel" aria-labelledby="titulo"></div><div class="vazio" id="vazio" hidden></div></main>
 
-  <div class="alerta" id="pushBox" hidden></div>
-
-  <nav class="abas" role="tablist">
-    <button role="tab" data-f="novo" class="on">Novos <b id="nNovo">0</b></button>
-    <button role="tab" data-f="cozinha">Na cozinha <b id="nCozinha">0</b></button>
-    <button role="tab" data-f="entregue">Entregues <b id="nEntregue">0</b></button>
+  <nav class="tabbar glass" aria-label="Pedidos por situação">
+    <div class="tabbar-in" role="tablist">
+      <button class="tab" role="tab" data-f="novo" aria-selected="true">
+        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a7 7 0 0 1 14 0c0 6 2.5 8 2.5 8h-19S6 16 6 10Z"/><path d="M11 21.5a2.2 2.2 0 0 0 4 0"/></svg>
+        Novos<span class="badge" id="nNovo" hidden></span></button>
+      <button class="tab" role="tab" data-f="cozinha" aria-selected="false">
+        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h16v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-6Z"/><path d="M3 12h20M10 4c0 2 2 2 2 4M15 4c0 2 2 2 2 4"/></svg>
+        Na cozinha<span class="badge" id="nCozinha" hidden style="background:var(--coz-ink)"></span></button>
+      <button class="tab" role="tab" data-f="entregue" aria-selected="false">
+        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="13" r="9.5"/><path d="m8.5 13.5 3 3 6-7"/></svg>
+        Entregues</button>
+    </div>
   </nav>
-  <main class="pedidos" id="lista"></main>
 </div>
-<div class="toast" id="toast" role="status" hidden></div>
+<div class="toast glass" id="toast" role="status" aria-live="polite" popover="manual"></div>
+<div class="vh" id="anuncio" aria-live="assertive"></div>
 <script src="/app.js"></script>
 <script>
-let me, orders = [], filtro = 'novo';
+let me, orders = [], filtro = 'novo', conexao = null;
+const TITULO = { novo: 'Novos', cozinha: 'Na cozinha', entregue: 'Entregues' };
+const VAZIO = {
+  novo: 'Nenhum pedido novo. Quando uma das suas mesas pedir, ele aparece aqui na hora.',
+  cozinha: 'Nada na cozinha agora.',
+  entregue: 'Nenhum pedido entregue nas últimas 16 horas.',
+};
+
+setUnauthorizedHandler(() => { conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; $('#loginErr').textContent = 'Sua sessão terminou. Entre de novo.'; $('#loginErr').hidden = false; });
 
 async function start() {
   const r = await api('/api/me');
-  if (!r.user) { $('#login').hidden = false; return; }
+  if (!r.user) { $('#login').hidden = false; $('#formLogin').username.focus(); return; }
   me = r.user;
   $('#login').hidden = true; $('#app').hidden = false;
-  $('#uName').textContent = me.name.split(' ')[0];
-  api('/api/my-tables').then((d) => $('#mesas').textContent = d.tables.length ? 'Mesas ' + rangeText(d.tables) : 'Nenhuma mesa atribuída — você vê os pedidos de mesas sem garçom');
+  api('/api/my-tables').then((d) => $('#mesas').textContent = d.tables.length ? 'Mesas ' + rangeText(d.tables) : 'Sem mesas fixas');
   await load();
-  live({ onOrder: upsert, onReconnect: load, onState: (s) => $('#conn').className = 'conn ' + s });
+  conexao = live({
+    onOrder: upsert, onReconnect: load,
+    onState: (s) => { $('#conn').className = 'conn ' + s; $('#connTxt').textContent = { ok: 'Ao vivo', wait: 'Conectando…', off: 'Sem conexão' }[s]; },
+  });
   setupPush(r.push);
 }
 
 $('#formLogin').onsubmit = async (e) => {
   e.preventDefault();
-  const f = e.target;
-  try { await api('/api/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); start(); }
+  const f = e.target, b = f.querySelector('button');
+  b.disabled = true;
+  try { await api('/api/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); $('#loginErr').hidden = true; await start(); }
   catch (err) { $('#loginErr').textContent = err.message; $('#loginErr').hidden = false; }
+  b.disabled = false;
 };
-$('#sair').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+$('#sair').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; };
 
 async function load() {
-  const d = await api('/api/orders');
-  orders = d.orders; render();
+  try { orders = (await api('/api/orders')).orders; render(false); } catch (e) { toast(e.message, true); }
 }
 function upsert(o) {
   const i = orders.findIndex((x) => x.id === o.id);
-  const isNew = i < 0;
-  if (isNew) orders.unshift(o); else orders[i] = o;
-  render();
-  if (isNew && o.status === 'novo') { beep(); navigator.vibrate?.([200, 100, 200]); toast(`Mesa ${o.table}: novo pedido`); }
+  const novo = i < 0;
+  if (novo) orders.unshift(o); else orders[i] = { ...orders[i], ...o };
+  render(true);
+  if (novo && o.status === 'novo') {
+    beep(); try { navigator.vibrate?.([200, 100, 200]); } catch {}
+    toast(`Mesa ${o.table}: novo pedido`);
+    $('#anuncio').textContent = `Novo pedido da mesa ${o.table}`;
+  }
 }
 
-document.querySelectorAll('.abas button').forEach((b) => b.onclick = () => {
-  filtro = b.dataset.f; document.querySelectorAll('.abas button').forEach((x) => x.classList.toggle('on', x === b)); render();
+document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+  filtro = b.dataset.f;
+  document.querySelectorAll('.tab').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('#titulo').textContent = TITULO[filtro];
+  render(false);
+  window.scrollTo({ top: 0 });
 });
 
-function render() {
-  const counts = { novo: 0, cozinha: 0, entregue: 0 };
-  orders.forEach((o) => { if (o.status in counts) counts[o.status]++; });
-  $('#nNovo').textContent = counts.novo; $('#nCozinha').textContent = counts.cozinha; $('#nEntregue').textContent = counts.entregue;
-  document.title = (counts.novo ? `(${counts.novo}) ` : '') + 'Garçom · Buena Carne';
+function render(animate) {
+  const c = { novo: 0, cozinha: 0 };
+  orders.forEach((o) => { if (o.status in c) c[o.status]++; });
+  for (const [id, n] of [['nNovo', c.novo], ['nCozinha', c.cozinha]]) { const el = $('#' + id); el.hidden = !n; el.textContent = n; }
+  document.title = (c.novo ? `(${c.novo}) ` : '') + 'Pedidos · Buena Carne';
   const list = orders.filter((o) => o.status === filtro || (filtro === 'entregue' && o.status === 'cancelado'));
-  if (filtro === 'novo') list.sort((a, b) => a.id - b.id);
-  $('#lista').innerHTML = list.length ? list.map(card).join('') : `<p class="vazio">${{ novo: 'Nenhum pedido novo. Quando uma mesa pedir, aparece aqui na hora.', cozinha: 'Nada na cozinha agora.', entregue: 'Nenhum pedido entregue nas últimas horas.' }[filtro]}</p>`;
+  if (filtro !== 'entregue') list.sort((a, b) => a.id - b.id); // mais antigo primeiro: atende na ordem
+  reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at, render: card, animateNew: animate });
+  $('#vazio').hidden = list.length > 0;
+  if (!list.length) $('#vazio').innerHTML = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="13" cy="13" r="10"/><path d="m9 13.5 3 3 5-6"/></svg><p>${VAZIO[filtro]}</p>`;
 }
 
 function card(o) {
-  const actions = {
-    novo: `<button class="btn primario" data-s="cozinha" data-id="${o.id}">Enviado à cozinha</button><button class="btn fantasma" data-s="cancelado" data-id="${o.id}">Cancelar</button>`,
-    cozinha: `<button class="btn primario" data-s="entregue" data-id="${o.id}">Entregue na mesa</button><button class="btn fantasma" data-s="novo" data-id="${o.id}">Voltar</button>`,
-    entregue: '', cancelado: `<button class="btn fantasma" data-s="novo" data-id="${o.id}">Reabrir</button>`,
+  const acoes = {
+    novo: `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Enviar à cozinha</button>`,
+    cozinha: `<button class="btn gray" data-s="novo" data-id="${o.id}">Voltar</button><button class="btn prom" data-s="entregue" data-id="${o.id}">Marcar entregue</button>`,
+    entregue: '', cancelado: `<span></span><button class="btn tint" data-s="novo" data-id="${o.id}">Reabrir</button>`,
   }[o.status];
-  return `<article class="ped ${o.status}">
-    <div class="ped-h"><div class="ped-mesa"><span>Mesa</span><b>${o.table}</b></div>
-      <div class="ped-meta"><span class="pill st-${o.status}">${STATUS[o.status]}</span><span>nº ${o.id} · ${ago(o.created_at)}</span>${!o.waiter_id ? '<span class="tag-livre">mesa sem garçom</span>' : ''}</div></div>
+  return `<article class="ped" aria-label="Mesa ${o.table}, pedido ${o.id}">
+    <div class="ped-h"><div class="ticket sm" aria-hidden="true"><small>MESA</small><b>${o.table}</b></div>
+      <div class="meta"><span class="status st-${o.status}">${STATUS[o.status]}</span>
+        <span class="t-foot">Pedido nº ${o.id} · ${timeEl(o.created_at)}${!o.waiter_id ? ' · <span class="livre">mesa sem garçom</span>' : ''}</span></div>
+      <span class="tot">${brl(o.total)}</span></div>
     <ul class="itens">${o.items.map(itemLine).join('')}</ul>
     ${o.note ? `<p class="recado">“${esc(o.note)}”</p>` : ''}
-    <div class="ped-f"><span class="tot">${brl(o.total)}</span><div class="acoes">${actions}</div></div>
+    <div class="ped-f">${acoes}</div>
   </article>`;
 }
 
 $('#lista').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-s]'); if (!b) return;
-  if (b.dataset.s === 'cancelado' && !confirmBtn(b)) return;
+  if (b.dataset.s === 'cancelado' && !confirmBtn(b, 'Confirmar')) return;
   b.disabled = true;
-  try { const d = await api(`/api/orders/${b.dataset.id}`, { method: 'PATCH', body: { status: b.dataset.s } }); upsert(d.order); }
-  catch (err) { toast(err.message, true); b.disabled = false; }
+  try {
+    const d = await api(`/api/orders/${b.dataset.id}`, { method: 'PATCH', body: { status: b.dataset.s } });
+    upsert(d.order);
+    toast({ cozinha: `Mesa ${d.order.table}: enviado à cozinha`, entregue: `Mesa ${d.order.table}: entregue`, cancelado: `Pedido nº ${d.order.id} cancelado`, novo: `Pedido nº ${d.order.id} voltou para novos` }[d.order.status]);
+  } catch (err) { toast(err.message, true); b.disabled = false; }
 });
 
-setInterval(() => { if (document.visibilityState === 'visible') render(); }, 30000);
 start().catch((e) => toast(e.message, true));
 </script>
 </body>

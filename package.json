@@ -3,15 +3,17 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Cardápio digital por QR Code com pedidos direto para o garçom (Cloudflare Workers)",
+  "description": "Cardápio digital por QR Code com pedidos direto para o garçom (Cloudflare Workers + Supabase)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "db:local": "wrangler d1 migrations apply buena-carne-db --local",
-    "db:remoto": "wrangler d1 migrations apply buena-carne-db --remote",
-    "vapid": "node scripts/gerar-vapid.mjs"
+    "vapid": "node scripts/gerar-vapid.mjs",
+    "cardapio:sql": "node scripts/cardapio-buena-carne.mjs > supabase/migrations/20261217120100_cardapio.sql"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "postgres": "^3.4.5"
   }
 }

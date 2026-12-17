@@ -1,5 +1,5 @@
 // Cardápio transcrito das fotos. Preços em reais.
-// Uso: node scripts/cardapio-buena-carne.mjs > migrations/0002_cardapio.sql
+// Uso: node scripts/cardapio-buena-carne.mjs > supabase/migrations/20261217120100_cardapio.sql
 const ACOMP = 'Acompanha arroz de leite, arroz solto, farofa, vinagrete e macaxeira.';
 const one = (p) => [['', p]];
 
@@ -110,12 +110,15 @@ const menu = [
 ];
 
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
-let out = '-- Cardápio Buena Carne (transcrito das fotos)\n';
+let out = '-- Cardápio Buena Carne (transcrito das fotos do cardápio impresso)\n';
+out += '-- Roda uma vez, depois da estrutura. Edite preços e itens pelo painel /admin.\n';
 menu.forEach(([cat, items], ci) => {
-  out += `INSERT INTO categories (id, name, sort) VALUES (${ci + 1}, ${q(cat)}, ${ci + 1});\n`;
-  items.forEach(([name, desc, vars, choice], pi) => {
+  out += `\nwith c as (insert into categorias (nome, ordem) values (${q(cat)}, ${ci + 1}) returning id)\n`;
+  out += 'insert into produtos (categoria_id, nome, descricao, variacoes, escolha, ordem) select c.id, v.* from c, (values\n';
+  out += items.map(([name, desc, vars, choice], pi) => {
     const v = JSON.stringify(vars.map(([n, p]) => ({ n, p: Math.round(p * 100) })));
-    out += `INSERT INTO products (category_id, name, description, variants, choice, sort) VALUES (${ci + 1}, ${q(name)}, ${q(desc)}, ${q(v)}, ${choice ? q(JSON.stringify(choice)) : 'NULL'}, ${pi + 1});\n`;
-  });
+    return `  (${q(name)}, ${q(desc)}, ${q(v)}::jsonb, ${choice ? q(JSON.stringify(choice)) + '::jsonb' : 'null::jsonb'}, ${pi + 1})`;
+  }).join(',\n');
+  out += '\n) as v(nome, descricao, variacoes, escolha, ordem);\n';
 });
 process.stdout.write(out);

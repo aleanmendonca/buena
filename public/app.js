@@ -1,20 +1,28 @@
-// Funções compartilhadas pelo painel do garçom e do administrador
+// Funções compartilhadas pelo app do garçom e pelo painel do administrador
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const STATUS = { novo: 'Novo', cozinha: 'Na cozinha', entregue: 'Entregue', cancelado: 'Cancelado' };
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON = {
+  x: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+};
+
+/** Sessão expirou: avisa quem chamou, sem recarregar a página. */
+let onUnauthorized = () => {};
+function setUnauthorizedHandler(fn) { onUnauthorized = fn; }
 
 async function api(path, opts = {}) {
-  const init = { method: opts.method || 'GET', headers: {} , credentials: 'same-origin' };
+  const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
   if (opts.body !== undefined) {
     if (opts.raw) { init.body = opts.body; init.headers['content-type'] = opts.type; }
     else { init.body = JSON.stringify(opts.body); init.headers['content-type'] = 'application/json'; }
   }
   let res;
-  try { res = await fetch(path, init); } catch { throw new Error('Sem conexão com o servidor'); }
+  try { res = await fetch(path, init); } catch { throw new Error('Sem conexão com o servidor. Verifique a internet.'); }
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && path !== '/api/login' && path !== '/api/me') { location.reload(); throw new Error('Sessão expirada'); }
-  if (!res.ok) throw new Error(data.error || 'Algo deu errado');
+  if (res.status === 401 && path !== '/api/login' && path !== '/api/me') { onUnauthorized(); throw new Error('Sua sessão terminou. Entre de novo.'); }
+  if (!res.ok) throw new Error(data.error || 'Algo deu errado. Tente novamente.');
   return data;
 }
 
@@ -24,10 +32,14 @@ function ago(ts) {
   if (s < 3600) return `há ${Math.floor(s / 60)} min`;
   return new Date(ts * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
+function timeEl(ts) { return `<time data-ts="${ts}" datetime="${new Date(ts * 1000).toISOString()}">${ago(ts)}</time>`; }
+/** Atualiza só os textos de tempo ("há 3 min"), sem tocar no resto da tela. */
+function tickTimes() { document.querySelectorAll('time[data-ts]').forEach((t) => { const v = ago(Number(t.dataset.ts)); if (t.textContent !== v) t.textContent = v; }); }
+setInterval(() => { if (document.visibilityState === 'visible') tickTimes(); }, 20000);
 
 function itemLine(i) {
   const extra = [i.v, i.ch].filter(Boolean).map(esc).join(' · ');
-  return `<li><b class="q">${i.q}×</b><span>${esc(i.name)}${extra ? ` <small>${extra}</small>` : ''}${i.note ? `<em>${esc(i.note)}</em>` : ''}</span></li>`;
+  return `<li><b class="q num">${i.q}×</b><span>${esc(i.name)}${extra ? ` <small>${extra}</small>` : ''}${i.note ? `<em>${esc(i.note)}</em>` : ''}</span></li>`;
 }
 
 function rangeText(nums) {
@@ -41,22 +53,61 @@ function rangeText(nums) {
   return out.join(', ');
 }
 
-let toastT;
-function toast(msg, erro) {
-  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (erro ? ' erro' : ''); t.hidden = false;
-  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3200);
+/**
+ * Atualiza uma lista sem redesenhar tudo: mantém os elementos que não mudaram,
+ * troca só os que mudaram, insere os novos (com animação) e remove os que saíram.
+ */
+function reconcile(parent, items, { key, sig, render, animateNew = true }) {
+  const existing = new Map();
+  for (const el of parent.children) if (el.dataset.key) existing.set(el.dataset.key, el);
+  let prev = null;
+  for (const it of items) {
+    const k = String(key(it)), s = sig(it);
+    let el = existing.get(k);
+    if (el) {
+      existing.delete(k);
+      if (el.dataset.sig !== s) {
+        const hadFocus = el.contains(document.activeElement);
+        const n = build(render(it), k, s);
+        el.replaceWith(n); el = n;
+        if (hadFocus) el.querySelector('button')?.focus();
+      }
+    } else {
+      el = build(render(it), k, s);
+      if (animateNew) el.classList.add('entra');
+    }
+    const want = prev ? prev.nextElementSibling : parent.firstElementChild;
+    if (el !== want) parent.insertBefore(el, want);
+    prev = el;
+  }
+  existing.forEach((el) => el.remove());
+}
+function build(html, k, s) {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  const el = t.content.firstElementChild;
+  el.dataset.key = k; el.dataset.sig = s;
+  return el;
 }
 
-function confirmBtn(b) {
+let toastT;
+function toast(msg, erro, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast glass' + (erro ? ' erro' : '');
+  try { t.hidePopover(); t.showPopover(); } catch { t.hidden = false; }
+  clearTimeout(toastT); toastT = setTimeout(() => { try { t.hidePopover(); } catch { t.hidden = true; } }, ms);
+}
+function hideToast() { clearTimeout(toastT); try { $('#toast').hidePopover(); } catch {} }
+
+function confirmBtn(b, texto = 'Toque de novo para confirmar') {
   if (b.dataset.armed) return true;
-  b.dataset.armed = '1'; const old = b.textContent; b.textContent = 'Toque de novo para confirmar';
-  setTimeout(() => { delete b.dataset.armed; b.textContent = old; }, 3000);
+  b.dataset.armed = '1'; const old = b.innerHTML; b.textContent = texto;
+  setTimeout(() => { delete b.dataset.armed; b.innerHTML = old; }, 3000);
   return false;
 }
 
 // ---------- som de aviso ----------
 let audioCtx;
-document.addEventListener('pointerdown', () => { try { audioCtx ??= new AudioContext(); audioCtx.resume(); } catch {} }, { once: false, passive: true });
+document.addEventListener('pointerdown', () => { try { audioCtx ??= new AudioContext(); audioCtx.resume(); } catch {} }, { passive: true });
 function beep() {
   try {
     audioCtx ??= new AudioContext();
@@ -72,8 +123,9 @@ function beep() {
 
 // ---------- tempo real ----------
 function live({ onOrder, onReconnect, onState }) {
-  let ws, tries = 0, pingT, first = true;
+  let ws, tries = 0, pingT, first = true, stopped = false;
   const connect = () => {
+    if (stopped) return;
     onState('wait');
     ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`);
     ws.onopen = () => {
@@ -82,12 +134,14 @@ function live({ onOrder, onReconnect, onState }) {
       clearInterval(pingT); pingT = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
     };
     ws.onmessage = (e) => { if (e.data === 'pong') return; try { const m = JSON.parse(e.data); if (m.type === 'order') onOrder(m.order); } catch {} };
-    ws.onclose = () => { clearInterval(pingT); onState('off'); setTimeout(connect, Math.min(15000, 1000 * 2 ** tries++)); };
+    ws.onclose = () => { clearInterval(pingT); onState('off'); if (!stopped) setTimeout(connect, Math.min(15000, 1000 * 2 ** tries++)); };
   };
   connect();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (!ws || ws.readyState > 1) { tries = 0; connect(); } else onReconnect(); }
+    if (document.visibilityState !== 'visible' || stopped) return;
+    if (!ws || ws.readyState > 1) { tries = 0; connect(); } else onReconnect();
   });
+  return { stop() { stopped = true; try { ws.close(); } catch {} } };
 }
 
 // ---------- notificações (PWA) ----------
@@ -104,37 +158,47 @@ async function setupPush(serverReady) {
   const show = (html) => { box.innerHTML = html; box.hidden = false; };
   if (!('serviceWorker' in navigator)) return;
   const reg = await navigator.serviceWorker.register('/sw.js');
-  if (!serverReady) return;
+  if (!serverReady) { show('<p><b>Notificações desligadas no servidor.</b> Falta configurar as chaves VAPID (veja o README). Por enquanto, os pedidos só aparecem com esta tela aberta.</p>'); return; }
   if (!('PushManager' in window) || !('Notification' in window)) {
-    if (isIOS && !standalone) show('<b>Para receber notificações no iPhone:</b> toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>. Abra o app pelo ícone e ative as notificações.');
-    else show('Este navegador não recebe notificações. Use o Chrome (Android) ou instale o app na tela de início (iPhone).');
+    if (isIOS && !standalone) show('<p><b>Para receber pedidos com o iPhone bloqueado:</b> toque em Compartilhar e depois em “Adicionar à Tela de Início”. Abra o app pelo ícone e ative as notificações.</p>');
+    else show('<p>Este navegador não recebe notificações. Use o Chrome no Android ou instale o app na Tela de Início do iPhone.</p>');
     return;
   }
   if (Notification.permission === 'denied') {
-    show('As notificações estão bloqueadas. Libere nas configurações do navegador para este site e recarregue a página.');
+    show('<p><b>Notificações bloqueadas.</b> Libere nas configurações do navegador para este site e abra o app de novo.</p>');
     return;
   }
   const subscribe = async () => {
     const { key } = await api('/api/push/key');
     let sub = await reg.pushManager.getSubscription();
-    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    const want = b64ToBytes(key);
+    // Se a chave do servidor mudou, a inscrição antiga não funciona mais: refaz.
+    if (sub && sub.options?.applicationServerKey) {
+      const have = new Uint8Array(sub.options.applicationServerKey);
+      if (have.length !== want.length || have.some((v, i) => v !== want[i])) { await sub.unsubscribe(); sub = null; }
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
     await api('/api/push/subscribe', { method: 'POST', body: sub.toJSON() });
-    return sub;
+  };
+  const testar = async (btn) => {
+    btn.disabled = true; const old = btn.textContent; btn.textContent = 'Enviando…';
+    try { await subscribe(); const r = await api('/api/push/test', { method: 'POST' }); toast(r.failed ? `Enviado para ${r.devices - r.failed} de ${r.devices} aparelhos` : 'Notificação de teste enviada'); }
+    catch (e) { toast(e.message, true); }
+    btn.disabled = false; btn.textContent = old;
   };
   if (Notification.permission === 'granted') {
-    subscribe().catch(() => {});
+    try { await subscribe(); } catch (e) { show(`<p>Não foi possível ativar as notificações: ${esc(e.message)}</p>`); return; }
+    const t = $('#btnTestePush'); if (t) { t.hidden = false; t.onclick = () => testar(t); }
     box.hidden = true;
     return;
   }
-  show(`<div class="alerta-row"><span><b>Ative as notificações</b> para receber os pedidos mesmo com o celular bloqueado.</span><button class="btn primario" id="btnPush">Ativar</button></div>`);
-  $('#btnPush').onclick = async () => {
+  show(`<div class="alerta-row"><p><b>Ative as notificações</b> para receber os pedidos com o celular bloqueado.</p><button class="btn prom" id="btnPush">Ativar</button></div>`);
+  $('#btnPush').onclick = async (e) => {
     try {
       const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { show('Sem permissão, você só vê os pedidos com esta tela aberta. Libere as notificações nas configurações do navegador.'); return; }
-      await subscribe();
-      await api('/api/push/test', { method: 'POST' });
+      if (perm !== 'granted') { show('<p>Sem permissão, os pedidos só aparecem com esta tela aberta. Libere as notificações nas configurações do navegador.</p>'); return; }
       box.hidden = true;
-      toast('Notificações ativadas');
-    } catch (e) { toast('Não foi possível ativar: ' + e.message, true); }
+      const t = $('#btnTestePush'); if (t) { t.hidden = false; t.onclick = () => testar(t); testar(t); }
+    } catch (err) { toast('Não foi possível ativar: ' + err.message, true); }
   };
 }
