@@ -509,30 +509,37 @@ async function adminRoute(request, env, db, p, m) {
       }
     } else if (m === 'DELETE') {
       const [pr] = await sql`delete from produtos where id = ${id} returning foto`;
-      if (pr?.foto && env.IMAGES) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
+      if (pr?.foto?.startsWith('/img/') && env.IMAGES) await env.IMAGES.delete(pr.foto.slice(5));
     }
     invalidateMenu();
     return json({ ok: true });
   }
+  // Tira de uma vez as fotos de banco de imagens (links externos). As enviadas pelo admin (R2) ficam.
+  if (p === 'products/clear-photos' && m === 'POST') {
+    const rows = await sql`update produtos set foto = null where foto is not null and foto not like '/img/%' returning id`;
+    invalidateMenu();
+    return json({ ok: true, removed: rows.length });
+  }
   if ((r = p.match(/^products\/(\d+)\/image$/))) {
     const id = int(r[1]);
-    if (!env.IMAGES) return err('Configure o R2 (IMAGES) para enviar fotos', 500);
     const [pr] = await sql`select foto from produtos where id = ${id}`;
     if (!pr) return err('Produto não encontrado', 404);
+    const doR2 = (foto) => foto?.startsWith('/img/') && env.IMAGES ? env.IMAGES.delete(foto.slice(5)) : null;
     if (m === 'DELETE') {
-      if (pr.foto) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
+      await doR2(pr.foto);
       await sql`update produtos set foto = null where id = ${id}`;
       invalidateMenu();
       return json({ ok: true });
     }
     if (m === 'PUT') {
+      if (!env.IMAGES) return err('Configure o R2 (IMAGES) para enviar fotos', 500);
       const type = request.headers.get('content-type') || '';
       if (!/^image\/(webp|jpeg|png)$/.test(type)) return err('Envie uma imagem JPG, PNG ou WebP');
       const buf = await request.arrayBuffer();
       if (buf.byteLength > 2_000_000) return err('A imagem passa de 2 MB');
       const key = `p${id}-${Date.now().toString(36)}.${type.split('/')[1]}`;
       await env.IMAGES.put(key, buf, { httpMetadata: { contentType: type } });
-      if (pr.foto) await env.IMAGES.delete(pr.foto.replace('/img/', ''));
+      await doR2(pr.foto);
       await sql`update produtos set foto = ${'/img/' + key} where id = ${id}`;
       invalidateMenu();
       return json({ ok: true, image: `/img/${key}` });
