@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f5f1ec">
+<meta name="theme-color" content="#7a1f2e">
 <link rel="manifest" href="/garcom.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -58,8 +58,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 12px 24px 40px; }
 </div>
 
 <div id="app" hidden>
-  <header class="top">
+  <div class="barra-marca"><header class="top">
     <div>
+      <img class="logo-app" src="/marca/logo-branco.svg" alt="Buena Carne Churrascaria" width="112" height="66">
       <h1 class="t-large">Cozinha</h1>
       <p class="t-foot"><span class="conn" id="conn" aria-hidden="true"></span><span id="connTxt">Conectando…</span></p>
     </div>
@@ -71,7 +72,7 @@ main { max-width: 1400px; margin: 0 auto; padding: 12px 24px 40px; }
       <button class="btn plain" id="btnTestePush" hidden>Testar aviso</button>
       <button class="btn plain" id="sair">Sair</button>
     </div>
-  </header>
+  </header></div>
   <div class="alerta" id="pushBox" role="status" hidden></div>
   <main><div class="lista" id="lista" role="tabpanel"></div><p class="vazio" id="vazio" hidden></p></main>
 </div>

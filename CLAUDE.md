@@ -22,7 +22,7 @@ Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente monta
 - **Preço é sempre calculado no servidor**. O cliente manda só id, tamanho, escolha e quantidade.
 - **Textos da interface** em português do Brasil, com maiúscula só na primeira palavra. Botões começam com verbo. Erros dizem o que aconteceu e o que fazer (veja `.claude/skills/apple-design/references/pt-br-copy.md`).
 - **Tema**: só claro (o cliente não quis o modo escuro em preto). Todo par de texto precisa de 4,5:1. Os tokens ficam em `public/ui.css`.
-- **Imagens**: categorias usam ícones (`public/ilustra.js`). Produtos usam a foto do banco (Pexels ou enviada pelo admin) ou a ilustração. Carrinho e pedidos não mostram imagem.
+- **Imagens**: categorias usam ícones (`public/ilustra.js`). Produtos só mostram foto enviada pelo admin (R2). Sem foto, o produto aparece sem imagem. Carrinho e pedidos não mostram imagem.
 
 ## Skills de design (já em `.claude/skills/`)
 

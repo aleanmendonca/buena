@@ -252,9 +252,11 @@ async function createOrder(request, env, ctx, db, code) {
 
 async function notifyNewOrder(env, db, order) {
   const tags = ['admin', order.waiter_id ? `waiter:${order.waiter_id}` : 'garcons'];
-  const targets = order.waiter_id
-    ? [order.waiter_id]
-    : (await db.sql`select id from usuarios where papel = 'garcom' and ativo`).map((u) => u.id);
+  // Garçom da mesa (ou todos, se a mesa não tem garçom) e os administradores que ativaram o aviso.
+  const targets = (await db.sql`
+    select id from usuarios where ativo and (
+      papel = 'admin' or (papel = 'garcom' and (${order.waiter_id ?? null}::int is null or id = ${order.waiter_id ?? null}::int))
+    )`).map((u) => u.id);
   const summary = order.items.map((i) => `${i.q}× ${i.name}${i.v ? ` (${i.v})` : ''}`).join(', ');
   await Promise.all([
     broadcast(env, tags, { type: 'order', order }),
@@ -320,7 +322,10 @@ async function notifyStatus(env, db, order, antes) {
   }
   // Cozinha terminou: avisa o garçom da mesa (ou todos, se a mesa não tem garçom)
   if (order.status === 'pronto' && antes !== 'pronto') {
-    const alvo = order.waiter_id ? [order.waiter_id] : (await db.sql`select id from usuarios where papel = 'garcom' and ativo`).map((u) => u.id);
+    const alvo = (await db.sql`
+      select id from usuarios where ativo and (
+        papel = 'admin' or (papel = 'garcom' and (${order.waiter_id ?? null}::int is null or id = ${order.waiter_id ?? null}::int))
+      )`).map((u) => u.id);
     jobs.push(pushToUsers(env, db, alvo, { title: `Mesa ${order.table} · pedido pronto`, body: `Pode buscar na cozinha: ${resumo}`, tag: `pronto-${order.id}`, url: '/garcom' }));
   }
   await Promise.all(jobs);

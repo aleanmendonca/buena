@@ -46,9 +46,9 @@ Precisa de uma conta Cloudflare e de um projeto no Supabase. Este projeto roda c
 1. Crie o projeto em supabase.com. A região **South America (São Paulo)** fica mais perto do restaurante.
 2. Abra **SQL Editor → New query**, cole o arquivo **`supabase/instalar.sql`** inteiro e clique em **Run**.
 3. No fim, aparece a conferência: **160 mesas, 12 categorias e 79 produtos**.
-4. Se o banco já tinha sido criado antes, rode também **`supabase/atualizar.sql`** (acesso da cozinha e fotos). Pode rodar mais de uma vez.
+4. Se o banco já tinha sido criado antes, rode também **`supabase/atualizar.sql`** (acesso da cozinha e retirada das fotos de banco de imagens). Pode rodar mais de uma vez.
 
-**Fotos:** 69 dos 79 produtos usam fotos ilustrativas do [Pexels](https://www.pexels.com/license/), de uso comercial gratuito e sem atribuição obrigatória. As cervejas nacionais sem foto livre da marca usam uma garrafa sem rótulo. Os 10 itens restantes (cachaças Matuta, Smirnoff, Montilla, Beats, Guaraná 1 litro, Sol do Sertão, vinagrete e pulseira) ficam com ilustração. A foto enviada sempre substitui a ilustrativa.
+**Fotos:** os produtos não usam fotos de banco de imagens. Só aparece foto quando o admin envia uma no cardápio (ela fica no R2). Sem foto, o produto aparece só com nome, descrição e preço.
 
 Esse arquivo pode rodar de novo sem duplicar nada. Os arquivos em `supabase/migrations/` são os mesmos, separados, para quem usa a CLI do Supabase.
 

@@ -281,3 +281,17 @@ dialog.sheet[open]::backdrop { animation: surge 0.3s ease-out; }
 .auth-box .brand { font-size: 2.25rem; }
 .auth-box header .ticket { margin: 0 auto 12px; }
 .logo-login { display: block; width: 220px; height: auto; margin: 0 auto 10px; }
+
+/* Cabeçalho com a marca (garçom e cozinha), igual ao do cardápio */
+.barra-marca { background: radial-gradient(140% 120% at 100% 0%, #9a3045 0%, var(--accent-fill) 50%, var(--vinho-escuro) 100%); color: #fff; }
+.barra-marca .top { padding-bottom: 16px; }
+.barra-marca .logo-app { display: block; width: 112px; height: auto; margin: 0 0 8px -3px; }
+.barra-marca .t-large { color: #fff; }
+.barra-marca .t-foot { color: rgba(255,255,255,.85); }
+.barra-marca .btn.plain { color: #fff; }
+.barra-marca .btn.plain:hover { background: rgba(255,255,255,.12); }
+.barra-marca .conn { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.barra-marca .conn:not(.ok):not(.wait):not(.off) { background: rgba(255,255,255,.5); }
+.barra-marca .filtro { background: rgba(0,0,0,.22); }
+.barra-marca .filtro button { color: rgba(255,255,255,.88); }
+.barra-marca .filtro button[aria-selected="true"] { background: #fff; color: var(--label); }

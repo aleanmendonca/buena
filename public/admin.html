@@ -453,22 +453,13 @@ function gerarPdf(list) {
     doc.setFillColor(...VINHO); doc.roundedRect(cx, cy, w, h, 4, 4, 'F');
     if (logoPdf) doc.addImage(logoPdf, 'PNG', cx + 4, cy + 3, 38, 22.3);
     else { doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17); doc.text('Buena Carne', cx + 7, cy + 13); }
-    // Etiqueta da mesa: desenho de uma mesa com duas cadeiras e o número
-    const tx = cx + w - 30, ty = cy + 4, tw = 25, th = 21;
+    // Etiqueta da mesa: a palavra MESA em cima e o número embaixo
+    const tx = cx + w - 30, ty = cy + 4, tw = 25, th = 21, mx = tx + tw / 2;
     doc.setFillColor(...OURO); doc.roundedRect(tx, ty, tw, th, 2.5, 2.5, 'F');
-    doc.setFillColor(59, 15, 23); doc.setDrawColor(59, 15, 23); doc.setLineWidth(0.8); doc.setLineCap('round');
-    const mx = tx + tw / 2, my = ty + 5.2;
-    doc.roundedRect(mx - 4.2, my - 0.8, 8.4, 1.6, 0.5, 0.5, 'F');       // tampo da mesa
-    doc.line(mx, my + 0.8, mx, my + 4); doc.line(mx - 2, my + 4, mx + 2, my + 4); // pé central
-    for (const lado of [-1, 1]) {                                        // cadeiras, uma de cada lado
-      const bx = mx + lado * 8;
-      doc.line(bx, my - 2.6, bx, my + 4);                                // encosto
-      doc.line(bx, my + 1.2, bx - lado * 2.6, my + 1.2);                 // assento
-      doc.line(bx - lado * 2.6, my + 1.2, bx - lado * 2.6, my + 4);      // perna
-    }
-    doc.setLineCap('butt');
-    doc.setTextColor(59, 15, 23); doc.setFont('times', 'bold'); doc.setFontSize(23);
-    doc.text(String(t.number), mx, ty + th - 2.4, { align: 'center' });
+    doc.setTextColor(59, 15, 23); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+    doc.text('MESA', mx, ty + 6.2, { align: 'center' });
+    doc.setFont('times', 'bold'); doc.setFontSize(26);
+    doc.text(String(t.number), mx, ty + th - 3, { align: 'center' });
     // QR com a logo no centro (correção H aguenta a área coberta)
     const qr = qrcode(0, 'H'); qr.addData(`${location.origin}/m/${t.token}`); qr.make();
     const n = qr.getModuleCount(), size = 46, cell = size / (n + 8), qx = cx + (w - size) / 2, qy = cy + 27;
