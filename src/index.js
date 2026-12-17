@@ -9,7 +9,10 @@ import { lazyDb } from './db.js';
 export { Hub };
 
 const MENU_TTL = 15_000; // cardápio fica em memória por 15 s em cada servidor
-const STATUSES = ['novo', 'cozinha', 'entregue', 'cancelado'];
+// novo: garçom chamado · cozinha: confirmado na mesa e enviado à cozinha · pronto: cozinha terminou
+// entregue: garçom levou à mesa · cancelado
+const STATUSES = ['novo', 'cozinha', 'pronto', 'entregue', 'cancelado'];
+const COZINHA_PODE = ['cozinha', 'pronto']; // a cozinha só marca pronto (ou desfaz)
 const OPEN_HOURS = 16; // pedidos das últimas 16 h aparecem para o garçom
 let menuCache = null;
 let menuLoading = null; // várias mesas abrindo juntas fazem uma consulta só
@@ -48,6 +51,7 @@ async function route(request, env, ctx, db) {
   if (p.startsWith('/m/')) return mesaPage(request, env, db, p.slice(3));
   if (p === '/' || p === '/garcom' || p === '/garcom/') return asset(env, request, '/garcom.html');
   if (p === '/admin' || p === '/admin/') return asset(env, request, '/admin.html');
+  if (p === '/cozinha' || p === '/cozinha/') return asset(env, request, '/cozinha.html');
   if (p.startsWith('/img/') && m === 'GET') return image(env, ctx, p.slice(5));
   if (!p.startsWith('/api/')) return env.ASSETS.fetch(request);
 
@@ -76,7 +80,7 @@ async function route(request, env, ctx, db) {
 
   if (p === '/api/ws') {
     if (request.headers.get('upgrade') !== 'websocket') return err('Esperado WebSocket', 426);
-    const tags = user.role === 'admin' ? ['admin'] : [`waiter:${user.id}`, 'garcons'];
+    const tags = user.role === 'admin' ? ['admin'] : user.role === 'cozinha' ? ['cozinha'] : [`waiter:${user.id}`, 'garcons'];
     const headers = new Headers(request.headers);
     headers.set('x-tags', JSON.stringify(tags));
     return hub(env).fetch(new Request('https://hub/connect', { headers }));
@@ -273,6 +277,12 @@ async function tableOrders(db, code, idsParam) {
 }
 
 async function listOrders(db, user) {
+  if (user.role === 'cozinha') {
+    const rows = await db.sql`select ${ORDER_COLS(db.sql)}, u.nome as waiter from pedidos p left join usuarios u on u.id = p.garcom_id
+      where p.criado_em > now() - ${OPEN_HOURS + ' hours'}::interval and p.status in ('cozinha', 'pronto')
+      order by p.id desc limit 300`;
+    return json({ orders: rows, now: Math.floor(Date.now() / 1000) });
+  }
   const rows = user.role === 'admin'
     ? await db.sql`select ${ORDER_COLS(db.sql)}, u.nome as waiter from pedidos p left join usuarios u on u.id = p.garcom_id
         where p.criado_em > now() - ${OPEN_HOURS + ' hours'}::interval order by p.id desc limit 500`
@@ -285,14 +295,35 @@ async function listOrders(db, user) {
 async function updateOrder(request, env, ctx, db, user, id) {
   const b = await readJson(request);
   if (!STATUSES.includes(b.status)) return err('Status inválido');
-  const [current] = await db.sql`select garcom_id from pedidos where id = ${id}`;
+  const [current] = await db.sql`select garcom_id, status from pedidos where id = ${id}`;
   if (!current) return err('Pedido não encontrado', 404);
-  if (user.role !== 'admin' && current.garcom_id && current.garcom_id !== user.id) return err('Este pedido é de uma mesa de outro garçom', 403);
+  if (user.role === 'cozinha') {
+    if (!COZINHA_PODE.includes(b.status) || !COZINHA_PODE.includes(current.status)) return err('A cozinha só marca pedidos confirmados como prontos', 403);
+  } else if (user.role !== 'admin' && current.garcom_id && current.garcom_id !== user.id) {
+    return err('Este pedido é de uma mesa de outro garçom', 403);
+  }
   const [order] = await db.sql`
     update pedidos p set status = ${b.status}, atualizado_em = now(), atendido_por = ${user.id}
     where p.id = ${id} returning ${ORDER_COLS(db.sql)}`;
-  ctx.waitUntil(broadcast(env, ['admin', order.waiter_id ? `waiter:${order.waiter_id}` : 'garcons'], { type: 'order', order }));
+  ctx.waitUntil(notifyStatus(env, db, order, current.status));
   return json({ order });
+}
+
+async function notifyStatus(env, db, order, antes) {
+  const garcom = order.waiter_id ? `waiter:${order.waiter_id}` : 'garcons';
+  const jobs = [broadcast(env, ['admin', garcom, 'cozinha'], { type: 'order', order })];
+  const resumo = order.items.map((i) => `${i.q}× ${i.name}`).join(', ').slice(0, 150);
+  // Confirmado na mesa: avisa a cozinha
+  if (order.status === 'cozinha' && antes === 'novo') {
+    const cozinha = (await db.sql`select id from usuarios where papel = 'cozinha' and ativo`).map((u) => u.id);
+    jobs.push(pushToUsers(env, db, cozinha, { title: `Mesa ${order.table} · novo pedido para preparar`, body: resumo, tag: `cozinha-${order.id}`, url: '/cozinha' }));
+  }
+  // Cozinha terminou: avisa o garçom da mesa (ou todos, se a mesa não tem garçom)
+  if (order.status === 'pronto' && antes !== 'pronto') {
+    const alvo = order.waiter_id ? [order.waiter_id] : (await db.sql`select id from usuarios where papel = 'garcom' and ativo`).map((u) => u.id);
+    jobs.push(pushToUsers(env, db, alvo, { title: `Mesa ${order.table} · pedido pronto`, body: `Pode buscar na cozinha: ${resumo}`, tag: `pronto-${order.id}`, url: '/garcom' }));
+  }
+  await Promise.all(jobs);
 }
 
 // ======================= CONTA =======================
@@ -337,7 +368,7 @@ async function adminRoute(request, env, db, p, m) {
   if (p === 'waiters' && m === 'POST') {
     const b = await readJson(request);
     const name = str(b.name, 60), username = str(b.username, 40).toLowerCase(), password = String(b.password || '');
-    const role = b.role === 'admin' ? 'admin' : 'garcom';
+    const role = ['admin', 'cozinha'].includes(b.role) ? b.role : 'garcom';
     if (!name) return err('Informe o nome');
     if (!USERNAME.test(username)) return err('O usuário precisa ter 3 ou mais letras ou números, sem espaços');
     if (password.length < 4) return err('A senha precisa ter pelo menos 4 caracteres');
@@ -395,12 +426,22 @@ async function adminRoute(request, env, db, p, m) {
     return json({ ok: true });
   }
   if (p === 'tables/assign' && m === 'POST') {
+    // Aceita "1-20, 35, 41-45" (ou from/to): um garçom pode ter várias mesas
     const b = await readJson(request);
-    const from = int(b.from), to = int(b.to);
     const waiter = b.waiter_id ? int(b.waiter_id) : null;
-    if (!(from >= 1 && to >= from)) return err('Informe o intervalo de mesas, por exemplo 1 a 20');
-    await sql`update mesas set garcom_id = ${waiter} where numero between ${from} and ${to}`;
-    return json({ ok: true });
+    const texto = b.mesas !== undefined ? String(b.mesas) : `${int(b.from)}-${int(b.to)}`;
+    const numeros = new Set();
+    for (const parte of texto.split(/[,;\s]+/).filter(Boolean)) {
+      const mm = parte.match(/^(\d+)(?:-(\d+))?$/);
+      if (!mm) return err(`Não entendi "${parte}". Use números e intervalos, como 1-20, 35, 41-45`);
+      const de = int(mm[1]), ate = int(mm[2] ?? mm[1]);
+      if (!(de >= 1 && ate >= de && ate - de <= 1000)) return err(`Intervalo inválido: ${parte}`);
+      for (let n = de; n <= ate; n++) numeros.add(n);
+    }
+    if (!numeros.size) return err('Informe as mesas, por exemplo 1-20, 35');
+    const lista = [...numeros];
+    await sql`update mesas set garcom_id = ${waiter} where numero in ${sql(lista)}`;
+    return json({ ok: true, mesas: lista.length });
   }
   if ((r = p.match(/^tables\/(\d+)$/)) && m === 'PATCH') {
     const b = await readJson(request);

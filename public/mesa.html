@@ -98,7 +98,7 @@ legend.sec-label + * { clear: both; }
     <div>
       <p class="brand">Buena Carne</p>
       <h1 class="t-large">Cardápio</h1>
-      <p class="sub">Escolha, envie e o garçom já recebe.</p>
+      <p class="sub">Monte seu pedido e chame o garçom.</p>
     </div>
     <div class="ticket" role="img" id="mesaTag"><small>MESA</small><b id="mesaN"></b></div>
   </div>
@@ -115,7 +115,7 @@ legend.sec-label + * { clear: both; }
 
 <!-- ===== Aba Carrinho ===== -->
 <section class="view pagina" id="v-carrinho" hidden aria-labelledby="tCarrinho">
-  <header><div><h1 class="t-large" id="tCarrinho">Carrinho</h1><p class="t-sub">Mesa <span class="mesaNum"></span>. Confira antes de enviar.</p></div></header>
+  <header><div><h1 class="t-large" id="tCarrinho">Carrinho</h1><p class="t-sub">Mesa <span class="mesaNum"></span>. O garçom vê o pedido e vem confirmar com você.</p></div></header>
   <div id="cartBox"></div>
 </section>
 
@@ -164,11 +164,13 @@ const ICON = {
   check: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m2.5 7.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const STEPS = [
-  ['novo', 'Enviado ao garçom', 'Ele já recebeu no celular'],
-  ['cozinha', 'Confirmado pelo garçom', 'Seu pedido já foi lançado'],
+  ['novo', 'Garçom chamado', 'Ele já está vendo seu pedido e vem até a mesa'],
+  ['cozinha', 'Confirmado na mesa', 'O garçom conferiu com você e mandou para a cozinha'],
+  ['pronto', 'Pronto', 'Seu pedido está saindo da cozinha'],
 ];
-// 'cozinha' é o status interno de pedido confirmado pelo garçom
-const STATUS_TXT = { novo: 'Aguardando o garçom', cozinha: 'Confirmado', entregue: 'Confirmado', cancelado: 'Cancelado' };
+const STATUS_TXT = { novo: 'Garçom a caminho', cozinha: 'Na cozinha', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
+const ABERTOS = ['novo', 'cozinha', 'pronto'];
+const passo = (st) => (st === 'entregue' ? 2 : STEPS.findIndex(([x]) => x === st));
 
 let menu = BOOT.menu;
 const token = BOOT.token, mesa = BOOT.mesa;
@@ -335,9 +337,9 @@ function renderTabs() {
   const n = cart.reduce((s, l) => s + l.q, 0);
   const b = $('#nCarrinho'); b.hidden = !n; b.textContent = n;
   $('.tab[data-v="carrinho"]').setAttribute('aria-label', n ? `Carrinho: ${n} ${n === 1 ? 'item' : 'itens'}, ${brl(cartTotal())}` : 'Carrinho vazio');
-  const abertos = orders.filter((o) => o.status === 'novo').length;
+  const abertos = orders.filter((o) => ABERTOS.includes(o.status)).length;
   $('#pontoPedidos').hidden = !abertos;
-  $('.tab[data-v="pedidos"]').setAttribute('aria-label', abertos ? `Pedidos: ${abertos} aguardando o garçom` : 'Pedidos');
+  $('.tab[data-v="pedidos"]').setAttribute('aria-label', abertos ? `Pedidos: ${abertos} em andamento` : 'Pedidos');
 }
 const ICON_CARRINHO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.6 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L23.4 9H7.2"/><circle cx="10.5" cy="22" r="1.6"/><circle cx="19.5" cy="22" r="1.6"/></svg>';
 function renderCart() {
@@ -357,7 +359,7 @@ function renderCart() {
       <label class="sec-label" for="cNote" style="display:block">Recado para o garçom (opcional)</label>
       <textarea class="input" id="cNote" rows="2" maxlength="280" placeholder="Ex.: trazer as bebidas primeiro">${esc(cartNote)}</textarea>
     </div>
-    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Enviar pedido ao garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
+    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Chamar o garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
   if (focusKey) box.querySelector(`[data-k="${focusKey}"]`)?.focus();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
@@ -370,7 +372,7 @@ $('#cartBox').addEventListener('input', (e) => { if (e.target.id === 'cNote') ca
 
 async function send(btn) {
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Enviando…</span>';
+  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Chamando o garçom…</span>';
   try {
     const res = await fetch(`/api/t/${token}/orders`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ items: cart.map((l) => ({ id: l.id, v: l.v, ch: l.ch, q: l.q, note: l.note })), note: cartNote }) });
@@ -386,14 +388,14 @@ async function send(btn) {
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'Sem conexão. Verifique a internet e tente novamente.' : e.message, true);
     btn.disabled = false;
-    btn.innerHTML = `<span>Enviar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span>`;
+    btn.innerHTML = `<span>Chamar o garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span>`;
   }
 }
 
 // ---------- pedido enviado: o momento ----------
 let doneId = null;
 function stepsHtml(status) {
-  const idx = status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === status);
+  const idx = passo(status);
   return `<ol class="steps">${STEPS.map(([s, t, sub], i) => `
     <li class="step ${i <= idx ? 'on' : ''} ${i === idx ? 'now' : ''}" ${i === idx ? 'aria-current="step"' : ''}>
       <span class="dot">${ICON.check}</span><div><b>${t}</b><span>${i <= idx ? sub : ''}</span></div></li>`).join('')}</ol>`;
@@ -403,18 +405,18 @@ function showDone(o) {
   $('#doneBox').innerHTML = `<div class="grabber" aria-hidden="true"></div>
     <div class="sheet-b feito">
       <svg class="done-mark play" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44"/><path d="M27 45.5 39 57 62 32"/></svg>
-      <h2 class="t-large" id="doneTitle" style="font-size:1.75rem">Pedido enviado</h2>
-      <p class="t-sub">O garçom da mesa ${mesa} já recebeu o pedido nº ${o.id}.</p>
+      <h2 class="t-large" id="doneTitle" style="font-size:1.75rem">Garçom chamado</h2>
+      <p class="t-sub">Ele já está vendo o seu pedido nº ${o.id} e vem até a mesa ${mesa} para confirmar com você.</p>
       <div class="card-steps" id="doneSteps">${stepsHtml(o.status)}</div>
     </div>
     <div class="sheet-f" style="flex-direction:column;gap:8px"><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
   hideToast();
   $('#dlgDone').showModal();
-  anuncia(`Pedido enviado. O garçom da mesa ${mesa} já recebeu.`);
+  anuncia(`Garçom chamado. Ele vem até a mesa ${mesa} confirmar o pedido.`);
 }
 function updateDone(o) {
   if (!$('#dlgDone').open || doneId !== o.id) return;
-  const idx = o.status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === o.status);
+  const idx = passo(o.status);
   $('#doneSteps').querySelectorAll('.step').forEach((li, i) => {
     li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
     li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
@@ -436,7 +438,7 @@ function pedidoHtml(o) {
 function renderPedidos() {
   $('#pedBox').innerHTML = orders.length
     ? orders.map(pedidoHtml).join('') + '<p class="conta">Para pedir a conta, chame o garçom.</p>'
-    : `<div class="vazio-tela">${ICON_PEDIDOS}<p>Nenhum pedido enviado ainda. Quando você enviar, acompanha aqui quando o garçom confirmar.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
+    : `<div class="vazio-tela">${ICON_PEDIDOS}<p>Nenhum pedido ainda. Monte o pedido no cardápio e chame o garçom: aqui você acompanha a confirmação e quando estiver pronto.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
 }
 /** Atualiza só o pedido que mudou (status e linha do tempo), sem redesenhar a tela. */
 function atualizaPedido(o) {
@@ -445,7 +447,7 @@ function atualizaPedido(o) {
   const card = document.querySelector(`[data-ped="${o.id}"]`);
   if (!card) return;
   if (o.status === 'cancelado') { card.outerHTML = pedidoHtml(o); return; }
-  const idx = o.status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === o.status);
+  const idx = passo(o.status);
   card.querySelectorAll('.step').forEach((li, i) => {
     li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
     li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
@@ -457,7 +459,7 @@ function atualizaPedido(o) {
 let pollTimer;
 async function poll(skipFetch) {
   clearTimeout(pollTimer);
-  const abertos = orders.filter((o) => o.status === 'novo');
+  const abertos = orders.filter((o) => ABERTOS.includes(o.status));
   renderTabs();
   if (!abertos.length) return;
   if (!skipFetch && document.visibilityState === 'visible') {
@@ -471,7 +473,7 @@ async function poll(skipFetch) {
         o.status = s.status; mudou = true;
         updateDone(o);
         atualizaPedido(o);
-        const msg = { cozinha: `Pedido nº ${o.id} confirmado pelo garçom`, cancelado: `Pedido nº ${o.id} foi cancelado. Fale com o garçom.` }[o.status];
+        const msg = { cozinha: `Pedido nº ${o.id} confirmado e enviado à cozinha`, pronto: `Pedido nº ${o.id} está pronto e saindo da cozinha`, cancelado: `Pedido nº ${o.id} foi cancelado. Fale com o garçom.` }[o.status];
         if (msg) { toast(msg, o.status === 'cancelado'); anuncia(msg); buzz(10); }
       }
       if (mudou) { store.set(OK, orders); renderTabs(); }

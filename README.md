@@ -2,8 +2,9 @@
 
 Cardápio por QR Code. O servidor roda na Cloudflare e os dados ficam no Supabase.
 
-- **Cliente**: lê o QR Code da mesa e o cardápio abre na mesa certa, sem cadastro. Navega pelas abas **Cardápio**, **Carrinho** e **Pedidos**, envia e acompanha na aba Pedidos: "Aguardando o garçom" e depois "Confirmado".
-- **Garçom**: usa um app instalável (PWA). Recebe notificação com o celular bloqueado, só das mesas dele, vê o que foi pedido, lança no sistema que já usa e toca em **Confirmar pedido**.
+- **Cliente**: lê o QR Code da mesa e o cardápio abre na mesa certa, sem cadastro. Monta o pedido nas abas **Cardápio** e **Carrinho** e toca em **Chamar o garçom**. Acompanha na aba **Pedidos**: Garçom chamado → Confirmado na mesa → Pronto.
+- **Garçom**: usa um app instalável (PWA). Quando a mesa chama, recebe notificação com o celular bloqueado (só das mesas dele, que podem ser várias), já vê o pedido, vai até a mesa, confere com o cliente e toca em **Confirmar e enviar à cozinha**. Quando a cozinha termina, recebe o aviso **Pedido pronto** e marca **Entregue**.
+- **Cozinha**: tela própria em `/cozinha` (tablet ou celular) com os pedidos confirmados, letras grandes e tempo de espera. Toca em **Pronto: avisar o garçom**.
 - **Administrador**: acompanha o salão ao vivo (mesas esperando o garçom em destaque), cria os acessos dos garçons, define quantas mesas existem e distribui as mesas. Também baixa o **PDF com todos os QR Codes** e edita o cardápio (preços, fotos e itens esgotados).
 
 ## Endereços
@@ -12,6 +13,7 @@ Cardápio por QR Code. O servidor roda na Cloudflare e os dados ficam no Supabas
 |---|---|
 | Cliente | `https://SEU-DOMINIO/m/<código-da-mesa>` (vem no QR Code) |
 | Garçom | `https://SEU-DOMINIO/garcom` |
+| Cozinha | `https://SEU-DOMINIO/cozinha` |
 | Administrador | `https://SEU-DOMINIO/admin` |
 
 ## Arquitetura
@@ -44,9 +46,9 @@ Precisa de uma conta Cloudflare e de um projeto no Supabase. Este projeto roda c
 1. Crie o projeto em supabase.com. A região **South America (São Paulo)** fica mais perto do restaurante.
 2. Abra **SQL Editor → New query**, cole o arquivo **`supabase/instalar.sql`** inteiro e clique em **Run**.
 3. No fim, aparece a conferência: **160 mesas, 12 categorias e 79 produtos**.
-4. Se o banco já tinha sido criado antes das fotos, rode também `supabase/migrations/20261217140000_fotos.sql`.
+4. Se o banco já tinha sido criado antes, rode também **`supabase/atualizar.sql`** (acesso da cozinha e fotos). Pode rodar mais de uma vez.
 
-**Fotos:** 35 produtos (carnes, porções, caldos, drinks e sucos) usam fotos ilustrativas do [Pexels](https://www.pexels.com/license/), de uso comercial gratuito e sem atribuição obrigatória. Itens de marca (cervejas, destilados, refrigerantes, águas e vinhos) ficam com ilustração até você enviar a foto real pelo admin. A foto enviada sempre substitui a ilustrativa.
+**Fotos:** 69 dos 79 produtos usam fotos ilustrativas do [Pexels](https://www.pexels.com/license/), de uso comercial gratuito e sem atribuição obrigatória. As cervejas nacionais sem foto livre da marca usam uma garrafa sem rótulo. Os 10 itens restantes (cachaças Matuta, Smirnoff, Montilla, Beats, Guaraná 1 litro, Sol do Sertão, vinagrete e pulseira) ficam com ilustração. A foto enviada sempre substitui a ilustrativa.
 
 Esse arquivo pode rodar de novo sem duplicar nada. Os arquivos em `supabase/migrations/` são os mesmos, separados, para quem usa a CLI do Supabase.
 

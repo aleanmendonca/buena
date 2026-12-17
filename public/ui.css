@@ -28,6 +28,7 @@
   /* Status: sempre com texto, nunca só cor */
   --novo-bg: #fff1d6; --novo-ink: #8a4b00;
   --coz-bg: #e2f3e6;  --coz-ink: #1b6b35;
+  --prep-bg: #e5eefb; --prep-ink: #1f4f99;
   --ent-bg: rgba(120, 120, 128, 0.14); --ent-ink: rgba(60, 60, 67, 0.82);
   --can-bg: #fde4e2;  --can-ink: #a1221a;
   --danger: #c4271c;
@@ -156,7 +157,8 @@ textarea { resize: none; }
 .status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .st-novo { background: var(--novo-bg); color: var(--novo-ink); }
-.st-cozinha { background: var(--coz-bg); color: var(--coz-ink); }
+.st-cozinha { background: var(--prep-bg); color: var(--prep-ink); }
+.st-pronto { background: var(--coz-bg); color: var(--coz-ink); }
 .st-entregue { background: var(--ent-bg); color: var(--ent-ink); }
 .st-cancelado { background: var(--can-bg); color: var(--can-ink); }
 

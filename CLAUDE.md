@@ -1,6 +1,6 @@
 # Buena Carne · instruções para o Claude Code
 
-Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente pede pela mesa, o pedido chega ao garçom, que lança no sistema que já usa e toca em **Confirmar**. Fluxo de status: `novo` → `cozinha` (= confirmado na interface) ou `cancelado`. O status `entregue` não é mais usado na interface. Leia o README para a arquitetura e o deploy.
+Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente monta o pedido e chama o garçom. O garçom já vê o pedido, confere na mesa e confirma. A cozinha (papel `cozinha`, tela `/cozinha`) marca pronto e o garçom é avisado. Fluxo de status: `novo` (garçom chamado) → `cozinha` (confirmado na mesa) → `pronto` → `entregue`, ou `cancelado`. A cozinha só altera entre `cozinha` e `pronto`. Leia o README para a arquitetura e o deploy.
 
 ## Stack
 

@@ -48,11 +48,12 @@ body { background: var(--bg-cell); }
 .salao-h h2 { margin: 0; }
 .legenda { font-size: .8125rem; color: var(--label-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 8px; }
-.lg-aguarda { background: #f5a623; } .lg-ativa { background: #bfe3c8; } .lg-livre { background: var(--fill); }
+.lg-aguarda { background: #f5a623; } .lg-pronto { background: #2f8f4e; } .lg-ativa { background: #bfe3c8; } .lg-livre { background: var(--fill); }
 .salao-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
 .m-cel { position: relative; height: 44px; border-radius: 8px; background: var(--fill-2); font-size: .875rem; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; transition: background-color .3s, color .3s; }
 .m-cel[data-estado="ativa"] { background: #dff1e4; color: #1b6b35; }
 .m-cel[data-estado="aguarda"] { background: #f5a623; color: #3b1d00; }
+.m-cel[data-estado="pronto"] { background: #2f8f4e; color: #fff; }
 .m-cel span { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent-fill); color: #fff; font-size: .6875rem; line-height: 18px; padding: 0 4px; }
 .m-cel span:empty { display: none; }
 .m-cel[aria-pressed="true"] { outline: 2.5px solid var(--accent-text); outline-offset: 1px; }
@@ -165,7 +166,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
     <nav id="nav" aria-label="Seções">
       <button data-t="pedidos" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2Z"/><path d="M9 9h6M9 13h6"/></svg>Pedidos</button>
       <button data-t="mesas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></svg>Mesas e QR Codes</button>
-      <button data-t="equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>Garçons</button>
+      <button data-t="equipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg>Equipe</button>
       <button data-t="cardapio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5Z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M9 8h7M9 12h5"/></svg>Cardápio</button>
     </nav>
     <div class="foot"><span class="t-foot"><span class="conn" id="conn" aria-hidden="true"></span><span id="uName"></span></span><button class="btn plain" id="sair" style="justify-content:flex-start;padding:0">Sair</button></div>
@@ -177,12 +178,12 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
       <div class="grid12"><div class="kpis" id="kpis"></div></div>
       <section class="salao" aria-labelledby="tSalao">
         <div class="salao-h"><h2 id="tSalao" class="eyebrow">Salão agora</h2>
-          <span class="legenda"><i class="lg-aguarda"></i>Esperando o garçom <i class="lg-ativa"></i>Pediu nas últimas 2 h <i class="lg-livre"></i>Sem pedido</span></div>
+          <span class="legenda"><i class="lg-aguarda"></i>Chamando o garçom <i class="lg-pronto"></i>Pedido pronto <i class="lg-ativa"></i>Pediu nas últimas 2 h <i class="lg-livre"></i>Sem pedido</span></div>
         <div class="salao-grade" id="salao" role="list"></div>
       </section>
       <div class="toolbar">
         <div class="seg-f" role="group" aria-label="Filtrar por situação" id="fStatus">
-          <button data-v="novo" aria-pressed="true">Aguardando</button><button data-v="confirmado" aria-pressed="false">Confirmados</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
+          <button data-v="novo" aria-pressed="true">Chamados</button><button data-v="cozinha" aria-pressed="false">Na cozinha</button><button data-v="pronto" aria-pressed="false">Prontos</button><button data-v="entregue" aria-pressed="false">Entregues</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
         </div>
         <label class="vh" for="fMesa">Filtrar por mesa</label><input class="input" id="fMesa" type="number" min="1" inputmode="numeric" placeholder="Mesa">
       </div>
@@ -196,14 +197,14 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
       <div class="bloco"><div class="lab"><span class="eyebrow">02 · Imprimir</span><h2>PDF com os QR Codes</h2><p>Folhas A4 com 6 QR Codes cada, com linha de corte. O link usa o endereço que está aberto agora: <b id="origem"></b>.</p></div>
         <div class="corpo"><button class="btn prom lg" id="btnPdf">Baixar PDF com os QR Codes</button></div></div>
       <div class="bloco"><div class="lab"><span class="eyebrow">03 · Equipe</span><h2>Distribuir mesas</h2><p>Os pedidos de cada mesa vão só para o garçom dela. Mesas sem garçom avisam todos.</p></div>
-        <div class="corpo"><form class="linha-form" id="formAssign"><label class="field">Da mesa<input name="from" type="number" min="1" inputmode="numeric" required></label><label class="field">Até a mesa<input name="to" type="number" min="1" inputmode="numeric" required></label><label class="field">Garçom<select name="waiter" id="selAssign"></select></label><button class="btn tint">Aplicar</button></form></div></div>
+        <div class="corpo"><form class="linha-form" id="formAssign"><label class="field" style="flex:2;min-width:220px">Mesas<input name="mesas" required placeholder="Ex.: 1-20, 35, 41-45" autocomplete="off"><span class="hint">Intervalos com hífen, separados por vírgula. Um garçom pode ter quantas mesas quiser.</span></label><label class="field">Garçom<select name="waiter" id="selAssign"></select></label><button class="btn tint">Aplicar</button></form></div></div>
       <div style="padding-top:28px"><span class="eyebrow">Todas as mesas</span><div class="grade-mesas" id="gradeMesas" style="margin-top:12px"></div></div>
     </section>
 
     <section class="page" id="t-equipe" hidden>
-      <div class="grid12 hero"><h1>Garçons</h1><p class="aside"><span class="eyebrow">Acessos</span><br>O garçom entra em <b id="linkGarcom"></b>, instala o app na tela de início e ativa as notificações.</p></div>
+      <div class="grid12 hero"><h1>Equipe</h1><p class="aside"><span class="eyebrow">Acessos</span><br>O garçom entra em <b id="linkGarcom"></b> e a cozinha em <b id="linkCozinha"></b>. Os dois instalam o app na tela de início e ativam as notificações.</p></div>
       <div class="bloco"><div class="lab"><span class="eyebrow">Novo acesso</span><h2>Criar usuário</h2><p>Use um usuário simples, como o primeiro nome.</p></div>
-        <div class="corpo"><form class="linha-form" id="formUser"><label class="field">Nome<input name="name" required></label><label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false"></label><label class="field">Senha<input name="password" required minlength="4"></label><label class="field">Função<select name="role"><option value="garcom">Garçom</option><option value="admin">Administrador</option></select></label><button class="btn prom">Criar acesso</button></form></div></div>
+        <div class="corpo"><form class="linha-form" id="formUser"><label class="field">Nome<input name="name" required></label><label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false"></label><label class="field">Senha<input name="password" required minlength="4"></label><label class="field">Função<select name="role"><option value="garcom">Garçom</option><option value="cozinha">Cozinha</option><option value="admin">Administrador</option></select></label><button class="btn prom">Criar acesso</button></form></div></div>
       <div class="scroll-x" style="padding-top:28px"><table class="t" id="tabUsers"></table></div>
     </section>
 
@@ -229,11 +230,12 @@ async function start() {
   const r = await api('/api/me');
   $('#setup').hidden = $('#login').hidden = true;
   if (!r.user) { (r.needsSetup ? $('#setup') : $('#login')).hidden = false; return; }
-  if (r.user.role !== 'admin') { location.href = '/garcom'; return; }
+  if (r.user.role !== 'admin') { location.href = r.user.role === 'cozinha' ? '/cozinha' : '/garcom'; return; }
   me = r.user;
   $('#app').hidden = false;
   $('#uName').textContent = me.name;
   $('#linkGarcom').textContent = location.host + '/garcom';
+  $('#linkCozinha').textContent = location.host + '/cozinha';
   $('#origem').textContent = location.host;
   await Promise.all([loadUsers(), api('/api/admin/tables').then((d) => (tables = d.tables)).catch(() => {})]);
   await loadOrders();
@@ -272,10 +274,10 @@ function renderOrders(animate) {
   const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
   const hoje = orders.filter((o) => o.created_at * 1000 >= hoje0.getTime() && o.status !== 'cancelado');
   const c = (s) => orders.filter((o) => o.status === s).length;
-  const kpis = [['Esperando o garçom', c('novo')], ['Confirmados hoje', hoje.filter((o) => o.status !== 'novo').length], ['Pedidos hoje', hoje.length], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))]];
+  const kpis = [['Mesas chamando', c('novo')], ['Na cozinha', c('cozinha')], ['Prontos para levar', c('pronto')], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))]];
   if (!$('#kpis').children.length) $('#kpis').innerHTML = kpis.map(([l]) => `<div class="kpi"><span class="eyebrow">${l}</span><b class="num"></b></div>`).join('');
   [...$('#kpis').children].forEach((el, i) => { const v = String(kpis[i][1]); const b = el.querySelector('b'); if (b.textContent !== v) b.textContent = v; });
-  const passa = (o) => !filtro || (filtro === 'confirmado' ? ['cozinha', 'entregue'].includes(o.status) : o.status === filtro);
+  const passa = (o) => !filtro || o.status === filtro;
   const list = orders.filter((o) => passa(o) && (!mesa || o.table === mesa));
   renderSalao(mesa);
   reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at + (o.waiter || ''), render: linhaPedido, animateNew: animate });
@@ -288,8 +290,9 @@ function linhaPedido(o) {
     <div class="c-meta"><span class="status st-${o.status}">${STATUS[o.status]}</span><span class="t-foot">nº ${o.id} · ${timeEl(o.created_at)}</span>
       <span class="t-foot">${o.waiter ? esc(o.waiter) : (o.waiter_id ? '' : '<span class="livre">Mesa sem garçom</span>')}</span><span class="tot">${brl(o.total)}</span></div>
     <div class="c-acoes">
-      ${o.status === 'novo' ? `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Confirmar pedido</button>` : ''}
-      ${['cozinha', 'entregue'].includes(o.status) ? `<button class="btn plain" data-s="novo" data-id="${o.id}">Desfazer confirmação</button>` : ''}
+      ${o.status === 'novo' ? `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Confirmar e enviar à cozinha</button>` : ''}
+      ${o.status === 'cozinha' ? `<button class="btn plain" data-s="novo" data-id="${o.id}">Desfazer</button><button class="btn tint" data-s="pronto" data-id="${o.id}">Marcar pronto</button>` : ''}
+      ${o.status === 'pronto' ? `<button class="btn prom" data-s="entregue" data-id="${o.id}">Marcar entregue</button>` : ''}
       ${o.status === 'cancelado' ? `<button class="btn plain" data-s="novo" data-id="${o.id}">Reabrir</button>` : ''}
     </div></article>`;
 }
@@ -305,17 +308,18 @@ function renderSalao(mesaFiltro) {
   for (const o of orders) {
     const m = porMesa.get(o.table) || { aguarda: 0, recente: false };
     if (o.status === 'novo') m.aguarda++;
+    if (o.status === 'pronto') m.pronto = (m.pronto || 0) + 1;
     if (agora - o.created_at < 7200 && o.status !== 'cancelado') m.recente = true;
     porMesa.set(o.table, m);
   }
   for (const cel of grade.children) {
     const n = Number(cel.dataset.mesa), m = porMesa.get(n);
-    const estado = m?.aguarda ? 'aguarda' : m?.recente ? 'ativa' : 'livre';
+    const estado = m?.aguarda ? 'aguarda' : m?.pronto ? 'pronto' : m?.recente ? 'ativa' : 'livre';
     const txt = m?.aguarda ? String(m.aguarda) : '';
     if (cel.dataset.estado !== estado) cel.dataset.estado = estado;
     const s = cel.querySelector('span'); if (s.textContent !== txt) s.textContent = txt;
     cel.setAttribute('aria-pressed', String(n === mesaFiltro));
-    cel.setAttribute('aria-label', `Mesa ${n}: ${m?.aguarda ? `${m.aguarda} pedido${m.aguarda > 1 ? 's' : ''} esperando o garçom` : m?.recente ? 'pediu nas últimas 2 horas' : 'sem pedido'}`);
+    cel.setAttribute('aria-label', `Mesa ${n}: ${m?.aguarda ? `${m.aguarda} pedido${m.aguarda > 1 ? 's' : ''} chamando o garçom` : m?.pronto ? 'pedido pronto para levar' : m?.recente ? 'pediu nas últimas 2 horas' : 'sem pedido'}`);
   }
 }
 $('#salao').addEventListener('click', (e) => {
@@ -344,7 +348,7 @@ $('#lista').addEventListener('click', async (e) => {
 async function loadUsers() {
   try { users = (await api('/api/admin/waiters')).users; } catch (e) { toast(e.message, true); return; }
   $('#tabUsers').innerHTML = `<thead><tr><th>Nome</th><th>Usuário</th><th>Função</th><th>Mesas</th><th>Notificações</th><th>Ativo</th><th><span class="vh">Ações</span></th></tr></thead><tbody>` +
-    users.map((u) => `<tr data-id="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Administrador' : 'Garçom'}</td>
+    users.map((u) => `<tr data-id="${u.id}"><td><b>${esc(u.name)}</b></td><td>${esc(u.username)}</td><td>${{ admin: 'Administrador', cozinha: 'Cozinha', garcom: 'Garçom' }[u.role]}</td>
       <td class="num">${u.tables}</td><td>${u.devices ? `${u.devices} ${u.devices > 1 ? 'aparelhos' : 'aparelho'}` : '<span style="color:var(--danger)">Não ativou</span>'}</td>
       <td><label class="switch"><input type="checkbox" data-act="active" ${u.active ? 'checked' : ''} ${u.id === me.id ? 'disabled' : ''}><span class="vh">Acesso ativo de ${esc(u.name)}</span></label></td>
       <td style="white-space:nowrap;text-align:right"><button class="btn plain" data-act="senha">Trocar senha</button>${u.id === me.id ? '' : '<button class="btn plain danger" data-act="del">Excluir</button>'}</td></tr>`).join('') + '</tbody>';
@@ -406,7 +410,7 @@ $('#formCount').onsubmit = async (e) => {
 };
 $('#formAssign').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
-  try { await api('/api/admin/tables/assign', { method: 'POST', body: { from: Number(f.from.value), to: Number(f.to.value), waiter_id: f.waiter.value || null } }); toast(`Mesas ${f.from.value} a ${f.to.value} distribuídas`); loadTables(); loadUsers(); }
+  try { const r = await api('/api/admin/tables/assign', { method: 'POST', body: { mesas: f.mesas.value, waiter_id: f.waiter.value || null } }); toast(`${r.mesas} ${r.mesas === 1 ? 'mesa distribuída' : 'mesas distribuídas'}`); f.mesas.value = ''; loadTables(); loadUsers(); }
   catch (err) { toast(err.message, true); }
 };
 
