@@ -424,12 +424,13 @@ $('#btnPdf').onclick = async (e) => {
     if (!window.qrcode) await loadScript('/vendor/qrcode.js');
     tables = (await api('/api/admin/tables')).tables;
     logoPdf ??= await carregaImagem('/marca/logo-branco-600.png').catch(() => null);
+    logoQr ??= await carregaImagem('/marca/logo-vinho-300.png').catch(() => null);
     gerarPdf(tables.filter((t) => t.active).sort((a, b) => a.number - b.number));
   } catch (err) { toast(err.message, true); }
   btn.disabled = false; btn.innerHTML = old;
 };
 
-let logoPdf;
+let logoPdf, logoQr;
 function carregaImagem(src) {
   return new Promise((ok, falha) => {
     const img = new Image();
@@ -450,22 +451,39 @@ function gerarPdf(list) {
     doc.rect(x, y, cw, ch); doc.setLineDashPattern([], 0);
     const m = 7, cx = x + m, cy = y + m, w = cw - 2 * m, h = ch - 2 * m;
     doc.setFillColor(...VINHO); doc.roundedRect(cx, cy, w, h, 4, 4, 'F');
-    if (logoPdf) doc.addImage(logoPdf, 'PNG', cx + 5, cy + 3, 30, 17.6);
-    else { doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17); doc.text('Buena Carne', cx + 7, cy + 11); }
-    doc.setFillColor(...OURO); doc.roundedRect(cx + w - 32, cy + 4, 26, 17, 2.5, 2.5, 'F');
-    doc.setTextColor(59, 15, 23); doc.setFont('helvetica', 'bold'); doc.setFontSize(7);
-    doc.text('MESA', cx + w - 19, cy + 8.4, { align: 'center' });
-    doc.setFont('times', 'bold'); doc.setFontSize(22);
-    doc.text(String(t.number), cx + w - 19, cy + 18.4, { align: 'center' });
-    const qr = qrcode(0, 'M'); qr.addData(`${location.origin}/m/${t.token}`); qr.make();
-    const n = qr.getModuleCount(), size = 47, cell = size / (n + 8), qx = cx + (w - size) / 2, qy = cy + 24;
+    if (logoPdf) doc.addImage(logoPdf, 'PNG', cx + 4, cy + 3, 38, 22.3);
+    else { doc.setTextColor(255, 255, 255); doc.setFont('times', 'bold'); doc.setFontSize(17); doc.text('Buena Carne', cx + 7, cy + 13); }
+    // Etiqueta da mesa: desenho de uma mesa com duas cadeiras e o número
+    const tx = cx + w - 30, ty = cy + 4, tw = 25, th = 21;
+    doc.setFillColor(...OURO); doc.roundedRect(tx, ty, tw, th, 2.5, 2.5, 'F');
+    doc.setFillColor(59, 15, 23); doc.setDrawColor(59, 15, 23); doc.setLineWidth(0.8); doc.setLineCap('round');
+    const mx = tx + tw / 2, my = ty + 5.2;
+    doc.roundedRect(mx - 4.2, my - 0.8, 8.4, 1.6, 0.5, 0.5, 'F');       // tampo da mesa
+    doc.line(mx, my + 0.8, mx, my + 4); doc.line(mx - 2, my + 4, mx + 2, my + 4); // pé central
+    for (const lado of [-1, 1]) {                                        // cadeiras, uma de cada lado
+      const bx = mx + lado * 8;
+      doc.line(bx, my - 2.6, bx, my + 4);                                // encosto
+      doc.line(bx, my + 1.2, bx - lado * 2.6, my + 1.2);                 // assento
+      doc.line(bx - lado * 2.6, my + 1.2, bx - lado * 2.6, my + 4);      // perna
+    }
+    doc.setLineCap('butt');
+    doc.setTextColor(59, 15, 23); doc.setFont('times', 'bold'); doc.setFontSize(23);
+    doc.text(String(t.number), mx, ty + th - 2.4, { align: 'center' });
+    // QR com a logo no centro (correção H aguenta a área coberta)
+    const qr = qrcode(0, 'H'); qr.addData(`${location.origin}/m/${t.token}`); qr.make();
+    const n = qr.getModuleCount(), size = 46, cell = size / (n + 8), qx = cx + (w - size) / 2, qy = cy + 27;
     doc.setFillColor(255, 255, 255); doc.roundedRect(qx, qy, size, size, 2, 2, 'F');
     doc.setFillColor(0, 0, 0);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) doc.rect(qx + (c + 4) * cell, qy + (r + 4) * cell, cell + 0.02, cell + 0.02, 'F');
-    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5);
-    doc.text('Aponte a câmera e faça seu pedido', cx + w / 2, qy + size + 6, { align: 'center' });
+    if (logoQr) {
+      const lw = size * 0.27, lh = lw * 0.587, lx = qx + (size - lw) / 2, ly = qy + (size - lh) / 2;
+      doc.setFillColor(255, 255, 255); doc.roundedRect(lx - 0.8, ly - 0.8, lw + 1.6, lh + 1.6, 1.2, 1.2, 'F');
+      doc.addImage(logoQr, 'PNG', lx, ly, lw, lh);
+    }
+    doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+    doc.text('Aponte a câmera e adiante seu pedido', cx + w / 2, qy + size + 5.6, { align: 'center' });
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(241, 226, 191);
-    doc.text('O pedido vai direto para o seu garçom', cx + w / 2, qy + size + 10.5, { align: 'center' });
+    doc.text('O garçom vem até a mesa confirmar com você', cx + w / 2, qy + size + 10, { align: 'center' });
   });
   doc.save(`qrcodes-mesas-1-a-${list.at(-1)?.number || 0}.pdf`);
   toast(`PDF gerado com ${list.length} mesas`);

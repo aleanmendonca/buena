@@ -37,6 +37,8 @@ main { max-width: 720px; margin: 0 auto; padding: 20px 0 140px; }
 .prod .side { flex: none; position: relative; width: 88px; height: 88px; }
 .prod .side .ilu { width: 88px; height: 88px; }
 .prod .side .add { position: absolute; right: 6px; bottom: 6px; }
+.prod .side.sem-foto { width: auto; height: auto; align-self: center; }
+.prod .side.sem-foto .add { position: static; }
 .add { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-text); font-weight: 700; font-size: .9375rem; font-variant-numeric: tabular-nums; transition: background-color .2s, color .2s; }
 .add svg { width: 14px; height: 14px; }
 .add { background: #fff; box-shadow: 0 2px 8px rgba(59,15,23,.18); }
@@ -86,6 +88,8 @@ legend.sec-label + * { clear: both; }
 .feito h2 { margin-bottom: 4px; }
 .card-steps { background: var(--bg-cell); border-radius: var(--radius-md); padding: 18px 16px; margin-top: 20px; text-align: left; }
 .ped-g .row { align-items: flex-start; }
+.aguarde { margin: 0 0 4px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--accent-tint); color: var(--label); font-size: 1rem; line-height: 1.4; text-align: center; }
+.aguarde b { color: var(--accent-text); }
 </style>
 </head>
 <body>
@@ -110,7 +114,7 @@ legend.sec-label + * { clear: both; }
 </header></div>
 <nav class="cats glass" aria-label="Categorias"><div class="cats-in" id="cats"></div></nav>
 <main id="menu" tabindex="-1"></main>
-<p class="conta">Imagens ilustrativas.</p>
+<p class="conta">Fotos ilustrativas.</p>
 </div>
 
 <!-- ===== Aba Carrinho ===== -->
@@ -204,7 +208,7 @@ function renderMenu() {
       <div class="list">${c.items.map((i) => `
         <button class="row prod" data-id="${i.id}" data-busca="${esc(norm(i.name + ' ' + i.d + ' ' + c.name))}">
           <span class="grow"><span class="nome">${esc(i.name)}</span>${i.d ? `<span class="desc t-sub" style="display:-webkit-box">${esc(i.d)}</span>` : ''}<span class="preco num" style="display:block">${priceHtml(i)}</span></span>
-          <span class="side"><span class="ilu">${i.img ? `<img src="${foto(i.img, 88, 88)}" alt="" loading="lazy" decoding="async" width="88" height="88">` : Ilustra.produto(i.name, c.name)}</span><span class="add" data-add="${i.id}" aria-hidden="true">${ICON.plus}</span></span>
+          <span class="side${i.img ? '' : ' sem-foto'}">${i.img ? `<span class="ilu"><img src="${foto(i.img, 88, 88)}" alt="" loading="lazy" decoding="async" width="88" height="88"></span>` : ''}<span class="add" data-add="${i.id}" aria-hidden="true">${ICON.plus}</span></span>
           <span class="vh" data-qtd="${i.id}"></span>
         </button>`).join('')}
       </div>
@@ -280,7 +284,7 @@ function openItem(id) {
   const seg = it.v.length > 1 && it.v.length <= 3;
   f.innerHTML = sheetHeader('itemTitle', esc(it.name), it.d ? esc(it.d) : '') + `
     <div class="sheet-b">
-      <div class="ilu foto">${it.img ? `<img src="${foto(it.img, 640, 336)}" alt="">` : Ilustra.produto(it.name, catOf.get(it.id))}</div>
+      ${it.img ? `<div class="ilu foto"><img src="${foto(it.img, 640, 336)}" alt=""></div>` : ''}
       ${it.v.length > 1 ? `<fieldset><legend class="sec-label">Tamanho</legend>
         <div class="${seg ? 'seg' : 'choices'}">${it.v.map((v, i) => `<label><input type="radio" name="v" value="${i}" ${i === 0 ? 'checked' : ''}><span>${esc(v.n)}${seg ? `<small class="num">${brl(v.p)}</small>` : ` · ${brl(v.p)}`}</span></label>`).join('')}</div></fieldset>` : ''}
       ${it.ch ? `<fieldset><legend class="sec-label">${esc(it.ch.label)} <span aria-hidden="true">·</span> obrigatório</legend>
@@ -359,7 +363,7 @@ function renderCart() {
       <label class="sec-label" for="cNote" style="display:block">Recado para o garçom (opcional)</label>
       <textarea class="input" id="cNote" rows="2" maxlength="280" placeholder="Ex.: trazer as bebidas primeiro">${esc(cartNote)}</textarea>
     </div>
-    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Chamar o garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
+    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Finalizar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
   if (focusKey) box.querySelector(`[data-k="${focusKey}"]`)?.focus();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
@@ -388,7 +392,7 @@ async function send(btn) {
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'Sem conexão. Verifique a internet e tente novamente.' : e.message, true);
     btn.disabled = false;
-    btn.innerHTML = `<span>Chamar o garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span>`;
+    btn.innerHTML = `<span>Finalizar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span>`;
   }
 }
 
@@ -409,7 +413,7 @@ function showDone(o) {
       <p class="t-sub">Ele já está vendo o seu pedido nº ${o.id} e vem até a mesa ${mesa} para confirmar com você.</p>
       <div class="card-steps" id="doneSteps">${stepsHtml(o.status)}</div>
     </div>
-    <div class="sheet-f" style="flex-direction:column;gap:8px"><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
+    <div class="sheet-f" style="flex-direction:column;gap:8px"><p class="aguarde" role="note"><b>Ótimo!</b> Agora é só esperar o garçom chegar à sua mesa para confirmar o pedido.</p><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
   hideToast();
   $('#dlgDone').showModal();
   anuncia(`Garçom chamado. Ele vem até a mesa ${mesa} confirmar o pedido.`);
