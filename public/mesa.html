@@ -3,19 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#7a1f2e">
 <title>Cardápio · Buena Carne</title>
 <!--UI_CSS-->
+<!--ILUSTRA-->
 <style>
-.top { padding: calc(12px + env(safe-area-inset-top)) 20px 12px; max-width: 720px; margin: 0 auto; }
-.top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.top .brand { font-size: 1.0625rem; color: var(--accent-text); }
+.topo { background: radial-gradient(140% 120% at 100% 0%, #9a3045 0%, var(--accent-fill) 50%, var(--vinho-escuro) 100%); color: #fff; }
+.top { padding: calc(16px + env(safe-area-inset-top)) 20px 18px; max-width: 720px; margin: 0 auto; }
+.top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.top .brand { font-size: 1.125rem; color: #f1d9a0; }
+.top .t-large { color: #fff; }
+.top .sub { color: rgba(255,255,255,.82); font-size: .9375rem; margin-top: 2px; }
+.top .search input { background: #fff; color: var(--label); box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+.top .search input:focus { outline: 3px solid #f1d9a0; }
 .cats { position: sticky; top: 0; z-index: 20; border-width: 0 0 0.5px; }
 .cats-in { display: flex; gap: 8px; overflow-x: auto; padding: 10px 20px; max-width: 720px; margin: 0 auto; scrollbar-width: none; }
 .cats-in::-webkit-scrollbar { display: none; }
-.chip { flex: none; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--fill-2); color: var(--label); font-size: 0.9375rem; font-weight: 600; text-decoration: none; transition: background-color .2s, color .2s; }
-.chip[aria-current="true"] { background: var(--accent-fill); color: #fff; }
+.chip { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 20px; background: var(--bg-cell); color: var(--label); font-size: 0.9375rem; font-weight: 600; text-decoration: none; box-shadow: 0 0 0 1px rgba(60,60,67,.12); transition: background-color .2s, color .2s; }
+.chip .ico { color: var(--accent-text); }
+.chip[aria-current="true"] { background: var(--accent-fill); color: #fff; box-shadow: none; }
+.chip[aria-current="true"] .ico { color: #f1d9a0; }
+.cat h2 { display: flex; align-items: center; gap: 8px; }
+.cat h2 .ico { width: 24px; height: 24px; color: var(--accent-text); }
 main { max-width: 720px; margin: 0 auto; padding: 20px 0 140px; }
 .cat { scroll-margin-top: 64px; }
 .cat h2 { padding: 0 4px 8px; }
@@ -24,23 +33,48 @@ main { max-width: 720px; margin: 0 auto; padding: 20px 0 140px; }
 .prod .desc { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .prod .preco { margin-top: 6px; color: var(--accent-text); font-weight: 600; }
 .prod .preco small { color: var(--label-2); font-weight: 400; font-size: .875rem; }
-.prod .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.prod img { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--fill-2); }
+.prod { gap: 14px; }
+.prod .side { flex: none; position: relative; width: 88px; height: 88px; }
+.prod .side .ilu { width: 88px; height: 88px; }
+.prod .side .add { position: absolute; right: 6px; bottom: 6px; }
 .add { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-tint); color: var(--accent-text); font-weight: 700; font-size: .9375rem; font-variant-numeric: tabular-nums; transition: background-color .2s, color .2s; }
 .add svg { width: 14px; height: 14px; }
+.add { background: #fff; box-shadow: 0 2px 8px rgba(59,15,23,.18); }
 .add.tem { background: var(--accent-fill); color: #fff; }
 .vazio { text-align: center; padding: 48px 24px; color: var(--label-2); }
 
-.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: 0 16px calc(14px + env(safe-area-inset-bottom)); pointer-events: none; }
-.dock-in { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.dock button { pointer-events: auto; }
-.pill-pedidos { min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: .9375rem; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; box-shadow: var(--shadow-float); }
-.carrinho { width: 100%; box-shadow: 0 10px 30px -8px rgba(122,31,46,.55); }
-.carrinho .qtd { background: rgba(255,255,255,.22); border-radius: 8px; padding: 1px 8px; font-variant-numeric: tabular-nums; }
+/* abas fixas: Cardápio, Carrinho, Pedidos */
+.view[hidden] { display: none !important; }
+body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+.tabbar .tab { min-height: 52px; font-size: .75rem; }
+.tabbar .tab .badge { left: calc(50% + 4px); }
+.tab .ponto { position: absolute; top: 3px; left: calc(50% + 9px); width: 10px; height: 10px; border-radius: 50%; background: #34c759; box-shadow: 0 0 0 2px var(--bg-cell); }
+.tab-total { font-variant-numeric: tabular-nums; }
+.pagina { max-width: 720px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 0 24px; }
+.pagina > header { padding: 0 20px 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.pagina .group { margin-bottom: 20px; }
+.vazio-tela { text-align: center; padding: 56px 32px; color: var(--label-2); }
+.vazio-tela svg { width: 52px; height: 52px; color: var(--accent-text); opacity: .5; margin-bottom: 12px; }
+.vazio-tela .btn { margin-top: 18px; }
+.enviar-barra { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); padding: 12px 16px 4px; }
+.ped-card { background: var(--bg-cell); border-radius: var(--radius-md); overflow: hidden; }
+.ped-card .topo-ped { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px 6px; }
+.ped-card .steps { padding: 10px 16px 16px; }
+.ped-card .itens-ped { border-top: .5px solid var(--separator); }
+.ped-card .itens-ped li { display: flex; gap: 10px; padding: 10px 16px; }
+.ped-card .itens-ped li + li { border-top: .5px solid var(--separator); }
+.ped-card .q { color: var(--accent-text); font-weight: 600; min-width: 28px; font-variant-numeric: tabular-nums; }
+.conta { text-align: center; color: var(--label-2); font-size: .9375rem; padding: 4px 24px 12px; }
+.foto { width: 100%; height: 168px; border-radius: var(--radius-md); margin-bottom: 4px; }
+.foto svg { width: auto; height: 150px; }
+.foto img { width: 100%; height: 100%; object-fit: cover; }
 
-.foto { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-md); margin-bottom: 8px; background: var(--fill-2); }
+.linha-c { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "txt v" "stp stp"; gap: 10px 12px; align-items: center; }
+.linha-c .grow { grid-area: txt; }
+.linha-c .stepper { grid-area: stp; justify-self: start; }
+.linha-c .v { grid-area: v; align-self: start; }
 .linha-c .grow b { display: block; font-weight: 600; }
-.linha-c .v { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 84px; text-align: right; }
+.linha-c .v { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .total { display: flex; justify-content: space-between; padding: 14px 4px 0; font-weight: 700; font-size: 1.25rem; }
 
 .feito { text-align: center; padding-top: 8px; }
@@ -56,32 +90,57 @@ legend.sec-label + * { clear: both; }
 </head>
 <body>
 <a class="skip" href="#menu">Ir para o cardápio</a>
-<header class="top">
+
+<!-- ===== Aba Cardápio ===== -->
+<div class="view" id="v-menu">
+<div class="topo"><header class="top">
   <div class="top-row">
     <div>
       <p class="brand">Buena Carne</p>
       <h1 class="t-large">Cardápio</h1>
+      <p class="sub">Escolha, envie e o garçom já recebe.</p>
     </div>
     <div class="ticket" role="img" id="mesaTag"><small>MESA</small><b id="mesaN"></b></div>
   </div>
   <div class="search" role="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <label class="vh" for="busca">Buscar no cardápio</label>
-    <input id="busca" type="search" placeholder="Buscar" autocomplete="off" enterkeyhint="search">
+    <input id="busca" type="search" placeholder="Buscar no cardápio" autocomplete="off" enterkeyhint="search">
   </div>
-</header>
+</header></div>
 <nav class="cats glass" aria-label="Categorias"><div class="cats-in" id="cats"></div></nav>
 <main id="menu" tabindex="-1"></main>
+<p class="conta">Imagens ilustrativas.</p>
+</div>
 
-<div class="dock"><div class="dock-in">
-  <button class="pill-pedidos glass" id="btnPedidos" hidden></button>
-  <button class="btn prom lg carrinho" id="btnCarrinho" hidden><span class="qtd" id="cN"></span><span>Ver pedido</span><span class="sp"></span><span class="num" id="cT"></span></button>
-</div></div>
+<!-- ===== Aba Carrinho ===== -->
+<section class="view pagina" id="v-carrinho" hidden aria-labelledby="tCarrinho">
+  <header><div><h1 class="t-large" id="tCarrinho">Carrinho</h1><p class="t-sub">Mesa <span class="mesaNum"></span>. Confira antes de enviar.</p></div></header>
+  <div id="cartBox"></div>
+</section>
+
+<!-- ===== Aba Pedidos ===== -->
+<section class="view pagina" id="v-pedidos" hidden aria-labelledby="tPedidos">
+  <header><div><h1 class="t-large" id="tPedidos">Pedidos</h1><p class="t-sub">O status atualiza sozinho.</p></div><div class="ticket sm" aria-hidden="true"><small>MESA</small><b class="mesaNum"></b></div></header>
+  <div id="pedBox"></div>
+</section>
+
+<nav class="tabbar glass" aria-label="Navegação">
+  <div class="tabbar-in" role="tablist">
+    <button class="tab" role="tab" data-v="menu" aria-selected="true" aria-controls="v-menu">
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4H21v15H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 21.5A2.5 2.5 0 0 0 7.5 24H21v-5M10 9h7M10 13h5"/></svg>
+      Cardápio</button>
+    <button class="tab" role="tab" data-v="carrinho" aria-selected="false" aria-controls="v-carrinho">
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.6 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L23.4 9H7.2"/><circle cx="10.5" cy="22" r="1.6"/><circle cx="19.5" cy="22" r="1.6"/></svg>
+      <span id="tabCarrinhoTxt">Carrinho</span><span class="badge" id="nCarrinho" hidden></span></button>
+    <button class="tab" role="tab" data-v="pedidos" aria-selected="false" aria-controls="v-pedidos">
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M10 9h6M10 13h6M10 17h3"/></svg>
+      Pedidos<span class="ponto" id="pontoPedidos" hidden></span></button>
+  </div>
+</nav>
 
 <dialog class="sheet" id="dlgItem" aria-labelledby="itemTitle"><form class="sheet-in" id="formItem" method="dialog"></form></dialog>
-<dialog class="sheet" id="dlgCart" aria-labelledby="cartTitle"><div class="sheet-in" id="cartBox"></div></dialog>
 <dialog class="sheet" id="dlgDone" aria-labelledby="doneTitle"><div class="sheet-in" id="doneBox"></div></dialog>
-<dialog class="sheet" id="dlgPedidos" aria-labelledby="pedTitle"><div class="sheet-in" id="pedBox"></div></dialog>
 <div class="toast glass" id="toast" role="status" aria-live="polite" popover="manual"></div>
 <div class="vh" id="anuncio" aria-live="polite"></div>
 
@@ -106,10 +165,10 @@ const ICON = {
 };
 const STEPS = [
   ['novo', 'Enviado ao garçom', 'Ele já recebeu no celular'],
-  ['cozinha', 'Na cozinha', 'Preparando seu pedido'],
-  ['entregue', 'Entregue', 'Bom apetite!'],
+  ['cozinha', 'Confirmado pelo garçom', 'Seu pedido já foi lançado'],
 ];
-const STATUS_TXT = { novo: 'Enviado ao garçom', cozinha: 'Na cozinha', entregue: 'Entregue', cancelado: 'Cancelado' };
+// 'cozinha' é o status interno de pedido confirmado pelo garçom
+const STATUS_TXT = { novo: 'Aguardando o garçom', cozinha: 'Confirmado', entregue: 'Confirmado', cancelado: 'Cancelado' };
 
 let menu = BOOT.menu;
 const token = BOOT.token, mesa = BOOT.mesa;
@@ -118,10 +177,17 @@ let cart = store.get(CK, []);
 let orders = store.get(OK, []).filter((o) => Date.now() - o.at < 8 * 3600e3);
 let products = new Map();
 let cartNote = '';
-function indexMenu() { products = new Map(); menu.categories.forEach((c) => c.items.forEach((i) => products.set(i.id, i))); }
+const catOf = new Map();
+/** Fotos do Pexels vêm no tamanho exato da tela (bem mais leves). */
+function foto(src, w, h) {
+  if (!/^https:\/\/images\.pexels\.com\//.test(src)) return esc(src);
+  return esc(`${src}?auto=compress&cs=tinysrgb&fit=crop&w=${w}&h=${h}&dpr=2`);
+}
+function indexMenu() { products = new Map(); menu.categories.forEach((c) => c.items.forEach((i) => { products.set(i.id, i); catOf.set(i.id, c.name); })); }
 indexMenu();
 cart = cart.filter((l) => products.get(l.id)?.v[l.v]);
 $('#mesaN').textContent = mesa;
+document.querySelectorAll('.mesaNum').forEach((e) => (e.textContent = mesa));
 $('#mesaTag').setAttribute('aria-label', `Mesa ${mesa}`);
 
 // ---------- cardápio (renderizado uma vez; depois só os campos mudam) ----------
@@ -132,16 +198,16 @@ function priceHtml(it) {
 function renderMenu() {
   $('#menu').innerHTML = menu.categories.map((c) => `
     <section class="cat group" id="c${c.id}" aria-labelledby="h${c.id}" data-c="${c.id}">
-      <h2 class="t-title3" id="h${c.id}">${esc(c.name)}</h2>
+      <h2 class="t-title3" id="h${c.id}"><span class="ico">${Ilustra.icone(c.name)}</span>${esc(c.name)}</h2>
       <div class="list">${c.items.map((i) => `
         <button class="row prod" data-id="${i.id}" data-busca="${esc(norm(i.name + ' ' + i.d + ' ' + c.name))}">
           <span class="grow"><span class="nome">${esc(i.name)}</span>${i.d ? `<span class="desc t-sub" style="display:-webkit-box">${esc(i.d)}</span>` : ''}<span class="preco num" style="display:block">${priceHtml(i)}</span></span>
-          <span class="side">${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy" decoding="async" width="72" height="72">` : ''}<span class="add" data-add="${i.id}" aria-hidden="true">${ICON.plus}</span></span>
+          <span class="side"><span class="ilu">${i.img ? `<img src="${foto(i.img, 88, 88)}" alt="" loading="lazy" decoding="async" width="88" height="88">` : Ilustra.produto(i.name, c.name)}</span><span class="add" data-add="${i.id}" aria-hidden="true">${ICON.plus}</span></span>
           <span class="vh" data-qtd="${i.id}"></span>
         </button>`).join('')}
       </div>
     </section>`).join('') + '<p class="vazio" id="semResultado" hidden></p>';
-  $('#cats').innerHTML = menu.categories.map((c) => `<a class="chip" href="#c${c.id}" data-c="${c.id}">${esc(c.name)}</a>`).join('');
+  $('#cats').innerHTML = menu.categories.map((c) => `<a class="chip" href="#c${c.id}" data-c="${c.id}"><span class="ico">${Ilustra.icone(c.name)}</span>${esc(c.name)}</a>`).join('');
   spy();
   updateBadges();
 }
@@ -212,7 +278,7 @@ function openItem(id) {
   const seg = it.v.length > 1 && it.v.length <= 3;
   f.innerHTML = sheetHeader('itemTitle', esc(it.name), it.d ? esc(it.d) : '') + `
     <div class="sheet-b">
-      ${it.img ? `<img class="foto" src="${esc(it.img)}" alt="">` : ''}
+      <div class="ilu foto">${it.img ? `<img src="${foto(it.img, 640, 336)}" alt="">` : Ilustra.produto(it.name, catOf.get(it.id))}</div>
       ${it.v.length > 1 ? `<fieldset><legend class="sec-label">Tamanho</legend>
         <div class="${seg ? 'seg' : 'choices'}">${it.v.map((v, i) => `<label><input type="radio" name="v" value="${i}" ${i === 0 ? 'checked' : ''}><span>${esc(v.n)}${seg ? `<small class="num">${brl(v.p)}</small>` : ` · ${brl(v.p)}`}</span></label>`).join('')}</div></fieldset>` : ''}
       ${it.ch ? `<fieldset><legend class="sec-label">${esc(it.ch.label)} <span aria-hidden="true">·</span> obrigatório</legend>
@@ -239,35 +305,50 @@ function openItem(id) {
     const same = cart.find((l) => l.id === line.id && l.v === line.v && l.ch === line.ch && l.note === line.note);
     if (same) same.q = Math.min(50, same.q + q); else cart.push(line);
     saveCart(); buzz(12);
-    toast(`${q}× ${it.name} no pedido`);
+    toast(`${q}× ${it.name} no carrinho`);
   };
   $('#dlgItem').showModal();
 }
 
+// ---------- abas (sem recarregar a página) ----------
+let aba = 'menu';
+const scrollPorAba = {};
+function irPara(v, { foco = true } = {}) {
+  if (v === aba) { window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' }); return; }
+  scrollPorAba[aba] = window.scrollY;
+  aba = v;
+  document.querySelectorAll('.view').forEach((el) => (el.hidden = el.id !== 'v-' + v));
+  document.querySelectorAll('.tabbar .tab').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.v === v)));
+  if (v === 'carrinho') renderCart();
+  if (v === 'pedidos') renderPedidos();
+  window.scrollTo({ top: v === 'menu' ? scrollPorAba.menu || 0 : 0 });
+  if (foco && v !== 'menu') $('#v-' + v + ' h1')?.focus?.();
+  if (location.hash !== (v === 'menu' ? '' : '#' + v)) history.replaceState(null, '', v === 'menu' ? location.pathname : '#' + v);
+}
+document.querySelectorAll('.tabbar .tab').forEach((t) => (t.onclick = () => irPara(t.dataset.v)));
+document.querySelectorAll('.pagina h1').forEach((h) => h.setAttribute('tabindex', '-1'));
+
 // ---------- carrinho ----------
 const cartTotal = () => cart.reduce((s, l) => s + products.get(l.id).v[l.v].p * l.q, 0);
-function saveCart() { store.set(CK, cart); renderDock(); updateBadges(); if ($('#dlgCart').open) renderCart(); }
-function renderDock() {
+function saveCart() { store.set(CK, cart); renderTabs(); updateBadges(); if (aba === 'carrinho') renderCart(); }
+function renderTabs() {
   const n = cart.reduce((s, l) => s + l.q, 0);
-  const b = $('#btnCarrinho');
-  b.hidden = !n;
-  $('#cN').textContent = n; $('#cT').textContent = brl(cartTotal());
-  b.setAttribute('aria-label', `Ver pedido: ${n} ${n === 1 ? 'item' : 'itens'}, ${brl(cartTotal())}`);
-  const abertos = orders.filter((o) => o.status === 'novo' || o.status === 'cozinha').length;
-  const p = $('#btnPedidos');
-  p.hidden = !orders.length;
-  p.innerHTML = abertos
-    ? `<span class="status st-${orders.find((o) => o.status === 'cozinha') ? 'cozinha' : 'novo'}" style="padding:0;background:none">${abertos === 1 ? '1 pedido em andamento' : abertos + ' pedidos em andamento'}</span>`
-    : 'Pedidos enviados';
+  const b = $('#nCarrinho'); b.hidden = !n; b.textContent = n;
+  $('.tab[data-v="carrinho"]').setAttribute('aria-label', n ? `Carrinho: ${n} ${n === 1 ? 'item' : 'itens'}, ${brl(cartTotal())}` : 'Carrinho vazio');
+  const abertos = orders.filter((o) => o.status === 'novo').length;
+  $('#pontoPedidos').hidden = !abertos;
+  $('.tab[data-v="pedidos"]').setAttribute('aria-label', abertos ? `Pedidos: ${abertos} aguardando o garçom` : 'Pedidos');
 }
+const ICON_CARRINHO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.6 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L23.4 9H7.2"/><circle cx="10.5" cy="22" r="1.6"/><circle cx="19.5" cy="22" r="1.6"/></svg>';
 function renderCart() {
-  if (!cart.length) { $('#dlgCart').close(); return; }
   const box = $('#cartBox');
-  const scroll = $('.sheet-b', box)?.scrollTop || 0;
+  if (!cart.length) {
+    box.innerHTML = `<div class="vazio-tela">${ICON_CARRINHO}<p>Seu carrinho está vazio. Escolha os itens no cardápio e eles aparecem aqui.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
+    return;
+  }
   const focusKey = document.activeElement?.dataset?.k;
-  box.innerHTML = sheetHeader('cartTitle', 'Seu pedido', `Mesa ${mesa}. Confira antes de enviar.`) + `
-    <div class="sheet-b">
-      <div class="list">${cart.map((l, i) => { const it = products.get(l.id), v = it.v[l.v];
+  box.innerHTML = `
+    <div class="group"><div class="list">${cart.map((l, i) => { const it = products.get(l.id), v = it.v[l.v];
         return `<div class="row linha-c"><div class="grow"><b>${esc(it.name)}</b><span class="t-foot">${[v.n, l.ch, l.note].filter(Boolean).map(esc).join(' · ')}</span></div>
           <div class="stepper" role="group" aria-label="Quantidade de ${esc(it.name)}"><button data-i="${i}" data-d="-1" data-k="m${i}" aria-label="${l.q === 1 ? 'Remover' : 'Diminuir'}">${ICON.minus}</button><output>${l.q}</output><button data-i="${i}" data-d="1" data-k="p${i}" aria-label="Aumentar">${ICON.plus}</button></div>
           <span class="v">${brl(v.p * l.q)}</span></div>`; }).join('')}
@@ -276,17 +357,16 @@ function renderCart() {
       <label class="sec-label" for="cNote" style="display:block">Recado para o garçom (opcional)</label>
       <textarea class="input" id="cNote" rows="2" maxlength="280" placeholder="Ex.: trazer as bebidas primeiro">${esc(cartNote)}</textarea>
     </div>
-    <div class="sheet-f"><button class="btn prom lg wide" id="enviar"><span>Enviar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
-  $('.sheet-b', box).scrollTop = scroll;
+    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Enviar pedido ao garçom</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
   if (focusKey) box.querySelector(`[data-k="${focusKey}"]`)?.focus();
 }
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
 $('#cartBox').addEventListener('click', (e) => {
   const b = e.target.closest('[data-d]');
   if (b) { const l = cart[b.dataset.i]; l.q += Number(b.dataset.d); if (l.q <= 0) cart.splice(b.dataset.i, 1); saveCart(); return; }
   if (e.target.closest('#enviar')) send(e.target.closest('#enviar'));
 });
 $('#cartBox').addEventListener('input', (e) => { if (e.target.id === 'cNote') cartNote = e.target.value; });
-$('#btnCarrinho').onclick = () => { renderCart(); $('#dlgCart').showModal(); };
 
 async function send(btn) {
   btn.disabled = true;
@@ -300,7 +380,6 @@ async function send(btn) {
     const o = { id: data.order.id, status: 'novo', at: Date.now(), total: data.order.total, items };
     orders.unshift(o); store.set(OK, orders);
     cart = []; cartNote = ''; saveCart();
-    $('#dlgCart').close();
     showDone(o);
     buzz([10, 40, 18]);
     poll(true);
@@ -314,7 +393,7 @@ async function send(btn) {
 // ---------- pedido enviado: o momento ----------
 let doneId = null;
 function stepsHtml(status) {
-  const idx = STEPS.findIndex(([s]) => s === status);
+  const idx = status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === status);
   return `<ol class="steps">${STEPS.map(([s, t, sub], i) => `
     <li class="step ${i <= idx ? 'on' : ''} ${i === idx ? 'now' : ''}" ${i === idx ? 'aria-current="step"' : ''}>
       <span class="dot">${ICON.check}</span><div><b>${t}</b><span>${i <= idx ? sub : ''}</span></div></li>`).join('')}</ol>`;
@@ -328,14 +407,14 @@ function showDone(o) {
       <p class="t-sub">O garçom da mesa ${mesa} já recebeu o pedido nº ${o.id}.</p>
       <div class="card-steps" id="doneSteps">${stepsHtml(o.status)}</div>
     </div>
-    <div class="sheet-f"><button class="btn prom lg wide" data-close>Continuar pedindo</button></div>`;
+    <div class="sheet-f" style="flex-direction:column;gap:8px"><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
   hideToast();
   $('#dlgDone').showModal();
   anuncia(`Pedido enviado. O garçom da mesa ${mesa} já recebeu.`);
 }
 function updateDone(o) {
   if (!$('#dlgDone').open || doneId !== o.id) return;
-  const idx = STEPS.findIndex(([s]) => s === o.status);
+  const idx = o.status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === o.status);
   $('#doneSteps').querySelectorAll('.step').forEach((li, i) => {
     li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
     li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
@@ -344,24 +423,42 @@ function updateDone(o) {
 }
 $('#dlgDone').addEventListener('close', () => { doneId = null; });
 
-// ---------- pedidos enviados ----------
-function renderPedidos() {
-  $('#pedBox').innerHTML = sheetHeader('pedTitle', 'Pedidos da mesa', 'O status atualiza sozinho.') + `
-    <div class="sheet-b">${orders.map((o) => `
-      <section class="ped-g" style="margin-bottom:20px">
-        <div class="group-h"><span class="t-foot">Pedido nº ${o.id} · ${new Date(o.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span><span class="status st-${o.status}" data-st="${o.id}">${STATUS_TXT[o.status]}</span></div>
-        <ul class="list">${o.items.map((i) => `<li class="row"><span class="num" style="color:var(--accent-text);font-weight:600;min-width:28px">${i.q}×</span><span class="grow">${esc(i.n)}${i.v || i.ch ? `<span class="t-foot" style="display:block">${[i.v, i.ch].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</span></li>`).join('')}</ul>
-      </section>`).join('')}
-      <p class="t-foot" style="text-align:center">Para pedir a conta, chame o garçom.</p></div>`;
+// ---------- aba Pedidos: cada pedido com a linha do tempo ao vivo ----------
+const ICON_PEDIDOS = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M10 9h6M10 13h6M10 17h3"/></svg>';
+function pedidoHtml(o) {
+  const hora = new Date(o.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  return `<article class="group ped-card" data-ped="${o.id}" aria-label="Pedido ${o.id}">
+    <div class="topo-ped"><span class="t-foot">Pedido nº ${o.id} · ${hora} · ${brl(o.total || 0)}</span><span class="status st-${o.status}" data-st="${o.id}">${STATUS_TXT[o.status]}</span></div>
+    ${o.status === 'cancelado' ? '<p class="t-sub" style="padding:4px 16px 14px">Este pedido foi cancelado. Fale com o garçom.</p>' : `<div data-steps="${o.id}">${stepsHtml(o.status)}</div>`}
+    <ul class="itens-ped">${o.items.map((i) => `<li><span class="q">${i.q}×</span><span>${esc(i.n)}${i.v || i.ch ? `<span class="t-foot" style="display:block">${[i.v, i.ch].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</span></li>`).join('')}</ul>
+  </article>`;
 }
-$('#btnPedidos').onclick = () => { renderPedidos(); $('#dlgPedidos').showModal(); };
+function renderPedidos() {
+  $('#pedBox').innerHTML = orders.length
+    ? orders.map(pedidoHtml).join('') + '<p class="conta">Para pedir a conta, chame o garçom.</p>'
+    : `<div class="vazio-tela">${ICON_PEDIDOS}<p>Nenhum pedido enviado ainda. Quando você enviar, acompanha aqui quando o garçom confirmar.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
+}
+/** Atualiza só o pedido que mudou (status e linha do tempo), sem redesenhar a tela. */
+function atualizaPedido(o) {
+  const pill = document.querySelector(`[data-st="${o.id}"]`);
+  if (pill) { pill.className = `status st-${o.status}`; pill.textContent = STATUS_TXT[o.status]; }
+  const card = document.querySelector(`[data-ped="${o.id}"]`);
+  if (!card) return;
+  if (o.status === 'cancelado') { card.outerHTML = pedidoHtml(o); return; }
+  const idx = o.status === 'entregue' ? 1 : STEPS.findIndex(([s]) => s === o.status);
+  card.querySelectorAll('.step').forEach((li, i) => {
+    li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
+    li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
+    li.querySelector('span:not(.dot)').textContent = i <= idx ? STEPS[i][2] : '';
+  });
+}
 
 // ---------- acompanhamento do status (só os campos mudam) ----------
 let pollTimer;
 async function poll(skipFetch) {
   clearTimeout(pollTimer);
-  const abertos = orders.filter((o) => o.status === 'novo' || o.status === 'cozinha');
-  renderDock();
+  const abertos = orders.filter((o) => o.status === 'novo');
+  renderTabs();
   if (!abertos.length) return;
   if (!skipFetch && document.visibilityState === 'visible') {
     try {
@@ -373,12 +470,11 @@ async function poll(skipFetch) {
         if (!o || o.status === s.status) continue;
         o.status = s.status; mudou = true;
         updateDone(o);
-        const pill = document.querySelector(`[data-st="${o.id}"]`);
-        if (pill) { pill.className = `status st-${o.status}`; pill.textContent = STATUS_TXT[o.status]; }
-        const msg = { cozinha: `Pedido nº ${o.id} está na cozinha`, entregue: `Pedido nº ${o.id} foi entregue`, cancelado: `Pedido nº ${o.id} foi cancelado. Fale com o garçom.` }[o.status];
+        atualizaPedido(o);
+        const msg = { cozinha: `Pedido nº ${o.id} confirmado pelo garçom`, cancelado: `Pedido nº ${o.id} foi cancelado. Fale com o garçom.` }[o.status];
         if (msg) { toast(msg, o.status === 'cancelado'); anuncia(msg); buzz(10); }
       }
-      if (mudou) { store.set(OK, orders); renderDock(); }
+      if (mudou) { store.set(OK, orders); renderTabs(); }
     } catch {}
   }
   pollTimer = setTimeout(() => poll(false), 6000);
@@ -398,7 +494,8 @@ function toast(msg, erro, ms = 2800) {
 function hideToast() { clearTimeout(toastT); try { $('#toast').hidePopover(); } catch {} }
 function anuncia(msg) { const a = $('#anuncio'); a.textContent = ''; setTimeout(() => (a.textContent = msg), 50); }
 
-renderMenu(); renderDock(); poll(false);
+renderMenu(); renderTabs(); poll(false);
+if (['#carrinho', '#pedidos'].includes(location.hash)) irPara(location.hash.slice(1), { foco: false });
 </script>
 </body>
 </html>

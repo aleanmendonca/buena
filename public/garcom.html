@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f1ec">
 <link rel="manifest" href="/garcom.webmanifest">
 <link rel="icon" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -46,7 +45,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 0 calc(110px + env(safe-a
 <body>
 <div id="login" class="auth" hidden>
   <form id="formLogin" class="auth-box">
-    <header><p class="brand">Buena Carne</p><p class="t-sub">Entre com o seu usuário de garçom</p></header>
+    <header><div class="ticket" aria-hidden="true"><small>GARÇOM</small><b>BC</b></div><p class="brand">Buena Carne</p><p class="t-sub">Entre com o seu usuário de garçom</p></header>
     <div class="list" style="padding:4px 0">
       <label class="field" style="padding:8px 16px">Usuário<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label class="field" style="padding:8px 16px 12px">Senha<input name="password" type="password" autocomplete="current-password" required></label>
@@ -71,16 +70,13 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 0 calc(110px + env(safe-a
   <main><div class="lista" id="lista" role="tabpanel" aria-labelledby="titulo"></div><div class="vazio" id="vazio" hidden></div></main>
 
   <nav class="tabbar glass" aria-label="Pedidos por situação">
-    <div class="tabbar-in" role="tablist">
+    <div class="tabbar-in" role="tablist" style="grid-template-columns:repeat(2,1fr);max-width:420px">
       <button class="tab" role="tab" data-f="novo" aria-selected="true">
         <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a7 7 0 0 1 14 0c0 6 2.5 8 2.5 8h-19S6 16 6 10Z"/><path d="M11 21.5a2.2 2.2 0 0 0 4 0"/></svg>
         Novos<span class="badge" id="nNovo" hidden></span></button>
       <button class="tab" role="tab" data-f="cozinha" aria-selected="false">
-        <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h16v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4v-6Z"/><path d="M3 12h20M10 4c0 2 2 2 2 4M15 4c0 2 2 2 2 4"/></svg>
-        Na cozinha<span class="badge" id="nCozinha" hidden style="background:var(--coz-ink)"></span></button>
-      <button class="tab" role="tab" data-f="entregue" aria-selected="false">
         <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="13" r="9.5"/><path d="m8.5 13.5 3 3 6-7"/></svg>
-        Entregues</button>
+        Confirmados</button>
     </div>
   </nav>
 </div>
@@ -89,11 +85,10 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 0 calc(110px + env(safe-a
 <script src="/app.js"></script>
 <script>
 let me, orders = [], filtro = 'novo', conexao = null;
-const TITULO = { novo: 'Novos', cozinha: 'Na cozinha', entregue: 'Entregues' };
+const TITULO = { novo: 'Novos', cozinha: 'Confirmados' };
 const VAZIO = {
   novo: 'Nenhum pedido novo. Quando uma das suas mesas pedir, ele aparece aqui na hora.',
-  cozinha: 'Nada na cozinha agora.',
-  entregue: 'Nenhum pedido entregue nas últimas 16 horas.',
+  cozinha: 'Nenhum pedido confirmado nas últimas 16 horas.',
 };
 
 setUnauthorizedHandler(() => { conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; $('#loginErr').textContent = 'Sua sessão terminou. Entre de novo.'; $('#loginErr').hidden = false; });
@@ -146,12 +141,12 @@ document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
 });
 
 function render(animate) {
-  const c = { novo: 0, cozinha: 0 };
+  const c = { novo: 0 };
   orders.forEach((o) => { if (o.status in c) c[o.status]++; });
-  for (const [id, n] of [['nNovo', c.novo], ['nCozinha', c.cozinha]]) { const el = $('#' + id); el.hidden = !n; el.textContent = n; }
+  const el = $('#nNovo'); el.hidden = !c.novo; el.textContent = c.novo;
   document.title = (c.novo ? `(${c.novo}) ` : '') + 'Pedidos · Buena Carne';
-  const list = orders.filter((o) => o.status === filtro || (filtro === 'entregue' && o.status === 'cancelado'));
-  if (filtro !== 'entregue') list.sort((a, b) => a.id - b.id); // mais antigo primeiro: atende na ordem
+  const list = filtro === 'novo' ? orders.filter((o) => o.status === 'novo') : orders.filter((o) => o.status !== 'novo');
+  if (filtro === 'novo') list.sort((a, b) => a.id - b.id); // mais antigo primeiro: atende na ordem
   reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at, render: card, animateNew: animate });
   $('#vazio').hidden = list.length > 0;
   if (!list.length) $('#vazio').innerHTML = `<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="13" cy="13" r="10"/><path d="m9 13.5 3 3 5-6"/></svg><p>${VAZIO[filtro]}</p>`;
@@ -159,8 +154,8 @@ function render(animate) {
 
 function card(o) {
   const acoes = {
-    novo: `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Enviar à cozinha</button>`,
-    cozinha: `<button class="btn gray" data-s="novo" data-id="${o.id}">Voltar</button><button class="btn prom" data-s="entregue" data-id="${o.id}">Marcar entregue</button>`,
+    novo: `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Confirmar pedido</button>`,
+    cozinha: `<span></span><button class="btn tint" data-s="novo" data-id="${o.id}">Desfazer confirmação</button>`,
     entregue: '', cancelado: `<span></span><button class="btn tint" data-s="novo" data-id="${o.id}">Reabrir</button>`,
   }[o.status];
   return `<article class="ped" aria-label="Mesa ${o.table}, pedido ${o.id}">
@@ -181,7 +176,7 @@ $('#lista').addEventListener('click', async (e) => {
   try {
     const d = await api(`/api/orders/${b.dataset.id}`, { method: 'PATCH', body: { status: b.dataset.s } });
     upsert(d.order);
-    toast({ cozinha: `Mesa ${d.order.table}: enviado à cozinha`, entregue: `Mesa ${d.order.table}: entregue`, cancelado: `Pedido nº ${d.order.id} cancelado`, novo: `Pedido nº ${d.order.id} voltou para novos` }[d.order.status]);
+    toast({ cozinha: `Mesa ${d.order.table}: pedido confirmado`, cancelado: `Pedido nº ${d.order.id} cancelado`, novo: `Pedido nº ${d.order.id} voltou para novos` }[d.order.status]);
   } catch (err) { toast(err.message, true); b.disabled = false; }
 });
 

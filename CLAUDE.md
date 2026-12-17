@@ -1,6 +1,6 @@
 # Buena Carne · instruções para o Claude Code
 
-Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente pede pela mesa, o pedido chega ao garçom, que confirma que foi para a cozinha. Leia o README para a arquitetura e o deploy.
+Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente pede pela mesa, o pedido chega ao garçom, que lança no sistema que já usa e toca em **Confirmar**. Fluxo de status: `novo` → `cozinha` (= confirmado na interface) ou `cancelado`. O status `entregue` não é mais usado na interface. Leia o README para a arquitetura e o deploy.
 
 ## Stack
 
@@ -21,7 +21,8 @@ Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente pede 
   - nunca use `location.reload()` nem re-renderize listas inteiras em intervalos.
 - **Preço é sempre calculado no servidor**. O cliente manda só id, tamanho, escolha e quantidade.
 - **Textos da interface** em português do Brasil, com maiúscula só na primeira palavra. Botões começam com verbo. Erros dizem o que aconteceu e o que fazer (veja `.claude/skills/apple-design/references/pt-br-copy.md`).
-- **Contraste**: todo par de texto precisa de 4,5:1 nos modos claro e escuro. Os tokens ficam em `public/ui.css`.
+- **Tema**: só claro (o cliente não quis o modo escuro em preto). Todo par de texto precisa de 4,5:1. Os tokens ficam em `public/ui.css`.
+- **Imagens**: categorias usam ícones (`public/ilustra.js`). Produtos usam a foto do banco (Pexels ou enviada pelo admin) ou a ilustração. Carrinho e pedidos não mostram imagem.
 
 ## Skills de design (já em `.claude/skills/`)
 

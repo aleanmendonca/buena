@@ -6,12 +6,12 @@
 <link rel="icon" href="/icons/icon-192.png">
 <title>Administração · Buena Carne</title>
 <link rel="stylesheet" href="/ui.css">
+<script src="/ilustra.js" defer></script>
 <style>
 /* Grade editorial (skill agency-grid-layout-minimal): 12 colunas, títulos grandes,
    rótulos pequenos em caixa alta, linhas finas no lugar de cartões. */
 :root { --side: 232px; --page: 1240px; }
 body { background: var(--bg-cell); }
-@media (prefers-color-scheme: dark) { body { background: #0b0b0c; } }
 .shell { display: grid; grid-template-columns: var(--side) 1fr; min-height: 100dvh; }
 .side { position: sticky; top: 0; height: 100dvh; padding: 28px 16px; border-right: .5px solid var(--separator); background: var(--bg-grouped); display: flex; flex-direction: column; gap: 28px; }
 .side .brand { font-size: 1.5rem; color: var(--accent-text); padding: 0 12px; }
@@ -41,6 +41,21 @@ body { background: var(--bg-cell); }
 .seg-f button { min-height: 32px; padding: 0 14px; border-radius: 8px; font-size: .875rem; font-weight: 600; color: var(--label-2); }
 .seg-f button[aria-pressed="true"] { background: var(--bg-cell); color: var(--label); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .toolbar .input { width: 120px; min-height: 36px; }
+
+/* mapa do salão */
+.salao { padding: 22px 0 8px; border-bottom: .5px solid var(--separator); }
+.salao-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.salao-h h2 { margin: 0; }
+.legenda { font-size: .8125rem; color: var(--label-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-left: 8px; }
+.lg-aguarda { background: #f5a623; } .lg-ativa { background: #bfe3c8; } .lg-livre { background: var(--fill); }
+.salao-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; }
+.m-cel { position: relative; height: 44px; border-radius: 8px; background: var(--fill-2); font-size: .875rem; font-weight: 600; color: var(--label-2); font-variant-numeric: tabular-nums; transition: background-color .3s, color .3s; }
+.m-cel[data-estado="ativa"] { background: #dff1e4; color: #1b6b35; }
+.m-cel[data-estado="aguarda"] { background: #f5a623; color: #3b1d00; }
+.m-cel span { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent-fill); color: #fff; font-size: .6875rem; line-height: 18px; padding: 0 4px; }
+.m-cel span:empty { display: none; }
+.m-cel[aria-pressed="true"] { outline: 2.5px solid var(--accent-text); outline-offset: 1px; }
 
 /* pedidos em linhas na grade */
 .pedidos > article { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; row-gap: 10px; padding: 20px 0; border-bottom: .5px solid var(--separator); align-items: start; }
@@ -83,7 +98,7 @@ table.t td { padding: 12px 12px 12px 0; border-bottom: .5px solid var(--separato
 .cat-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .cat-h h3 { flex: 1; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.015em; min-width: 180px; }
 .prod { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 16px; align-items: center; padding: 10px 0; border-top: .5px solid var(--separator); }
-.prod .ph { width: 56px; height: 56px; border-radius: 10px; background: var(--fill-2); object-fit: cover; display: grid; place-items: center; color: var(--label-2); font-size: .75rem; overflow: hidden; }
+.prod .ph { width: 56px; height: 56px; border-radius: 10px; background: var(--creme); object-fit: cover; display: grid; place-items: center; color: var(--label-2); font-size: .75rem; overflow: hidden; }
 .prod .ph img { width: 100%; height: 100%; object-fit: cover; }
 .prod.indisp .tx { opacity: .45; }
 .prod .tx b { display: block; font-weight: 600; }
@@ -125,7 +140,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 <body>
 <div id="setup" class="auth" hidden>
   <form id="formSetup" class="auth-box">
-    <header><p class="brand">Buena Carne</p><p class="t-sub">Criar a conta do administrador</p></header>
+    <header><div class="ticket" aria-hidden="true"><small>ADMIN</small><b>BC</b></div><p class="brand">Buena Carne</p><p class="t-sub">Criar a conta do administrador</p></header>
     <label class="field">Chave de instalação<input name="setupKey" required autocomplete="off"><span class="hint">É o segredo SETUP_KEY cadastrado na Cloudflare.</span></label>
     <label class="field">Seu nome<input name="name" required autocomplete="name"></label>
     <label class="field">Usuário<input name="username" required autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9._\-]{3,40}"><span class="hint">Letras, números, ponto ou hífen, sem espaços.</span></label>
@@ -136,7 +151,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 </div>
 <div id="login" class="auth" hidden>
   <form id="formLogin" class="auth-box">
-    <header><p class="brand">Buena Carne</p><p class="t-sub">Administração</p></header>
+    <header><div class="ticket" aria-hidden="true"><small>ADMIN</small><b>BC</b></div><p class="brand">Buena Carne</p><p class="t-sub">Administração</p></header>
     <label class="field">Usuário<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field">Senha<input name="password" type="password" autocomplete="current-password" required></label>
     <p class="error-msg" id="loginErr" role="alert" hidden></p>
@@ -160,9 +175,14 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
     <section class="page" id="t-pedidos">
       <div class="grid12 hero"><h1>Pedidos</h1><p class="aside"><span class="eyebrow">Hoje</span><br>Tudo o que as mesas pediram nas últimas 16 horas, ao vivo. <span id="connTxt"></span></p></div>
       <div class="grid12"><div class="kpis" id="kpis"></div></div>
+      <section class="salao" aria-labelledby="tSalao">
+        <div class="salao-h"><h2 id="tSalao" class="eyebrow">Salão agora</h2>
+          <span class="legenda"><i class="lg-aguarda"></i>Esperando o garçom <i class="lg-ativa"></i>Pediu nas últimas 2 h <i class="lg-livre"></i>Sem pedido</span></div>
+        <div class="salao-grade" id="salao" role="list"></div>
+      </section>
       <div class="toolbar">
         <div class="seg-f" role="group" aria-label="Filtrar por situação" id="fStatus">
-          <button data-v="abertos" aria-pressed="true">Em andamento</button><button data-v="novo" aria-pressed="false">Novos</button><button data-v="cozinha" aria-pressed="false">Na cozinha</button><button data-v="entregue" aria-pressed="false">Entregues</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
+          <button data-v="novo" aria-pressed="true">Aguardando</button><button data-v="confirmado" aria-pressed="false">Confirmados</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
         </div>
         <label class="vh" for="fMesa">Filtrar por mesa</label><input class="input" id="fMesa" type="number" min="1" inputmode="numeric" placeholder="Mesa">
       </div>
@@ -201,7 +221,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
 
 <script src="/app.js"></script>
 <script>
-let me, orders = [], users = [], tables = [], menuAdm = { categories: [], products: [] }, conexao = null, filtro = 'abertos';
+let me, orders = [], users = [], tables = [], menuAdm = { categories: [], products: [] }, conexao = null, filtro = 'novo';
 
 setUnauthorizedHandler(() => { conexao?.stop(); $('#app').hidden = true; $('#login').hidden = false; $('#loginErr').textContent = 'Sua sessão terminou. Entre de novo.'; $('#loginErr').hidden = false; });
 
@@ -215,7 +235,8 @@ async function start() {
   $('#uName').textContent = me.name;
   $('#linkGarcom').textContent = location.host + '/garcom';
   $('#origem').textContent = location.host;
-  await Promise.all([loadOrders(), loadUsers()]);
+  await Promise.all([loadUsers(), api('/api/admin/tables').then((d) => (tables = d.tables)).catch(() => {})]);
+  await loadOrders();
   conexao = live({ onOrder: upsert, onReconnect: loadOrders, onState: (s) => { $('#conn').className = 'conn ' + s; $('#connTxt').textContent = s === 'off' ? 'Sem conexão, tentando de novo.' : ''; } });
 }
 
@@ -251,10 +272,12 @@ function renderOrders(animate) {
   const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
   const hoje = orders.filter((o) => o.created_at * 1000 >= hoje0.getTime() && o.status !== 'cancelado');
   const c = (s) => orders.filter((o) => o.status === s).length;
-  const kpis = [['Novos', c('novo')], ['Na cozinha', c('cozinha')], ['Pedidos hoje', hoje.length], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))]];
+  const kpis = [['Esperando o garçom', c('novo')], ['Confirmados hoje', hoje.filter((o) => o.status !== 'novo').length], ['Pedidos hoje', hoje.length], ['Vendido hoje', brl(hoje.reduce((s, o) => s + o.total, 0))]];
   if (!$('#kpis').children.length) $('#kpis').innerHTML = kpis.map(([l]) => `<div class="kpi"><span class="eyebrow">${l}</span><b class="num"></b></div>`).join('');
   [...$('#kpis').children].forEach((el, i) => { const v = String(kpis[i][1]); const b = el.querySelector('b'); if (b.textContent !== v) b.textContent = v; });
-  const list = orders.filter((o) => (filtro === 'abertos' ? ['novo', 'cozinha'].includes(o.status) : !filtro || o.status === filtro) && (!mesa || o.table === mesa));
+  const passa = (o) => !filtro || (filtro === 'confirmado' ? ['cozinha', 'entregue'].includes(o.status) : o.status === filtro);
+  const list = orders.filter((o) => passa(o) && (!mesa || o.table === mesa));
+  renderSalao(mesa);
   reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at + (o.waiter || ''), render: linhaPedido, animateNew: animate });
   $('#vazio').hidden = list.length > 0;
 }
@@ -265,11 +288,43 @@ function linhaPedido(o) {
     <div class="c-meta"><span class="status st-${o.status}">${STATUS[o.status]}</span><span class="t-foot">nº ${o.id} · ${timeEl(o.created_at)}</span>
       <span class="t-foot">${o.waiter ? esc(o.waiter) : (o.waiter_id ? '' : '<span class="livre">Mesa sem garçom</span>')}</span><span class="tot">${brl(o.total)}</span></div>
     <div class="c-acoes">
-      ${['novo', 'cozinha'].includes(o.status) ? `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button>` : ''}
-      ${o.status === 'novo' ? `<button class="btn prom" data-s="cozinha" data-id="${o.id}">Enviar à cozinha</button>` : ''}
-      ${o.status === 'cozinha' ? `<button class="btn prom" data-s="entregue" data-id="${o.id}">Marcar entregue</button>` : ''}
+      ${o.status === 'novo' ? `<button class="btn gray" data-s="cancelado" data-id="${o.id}">Cancelar</button><button class="btn prom" data-s="cozinha" data-id="${o.id}">Confirmar pedido</button>` : ''}
+      ${['cozinha', 'entregue'].includes(o.status) ? `<button class="btn plain" data-s="novo" data-id="${o.id}">Desfazer confirmação</button>` : ''}
+      ${o.status === 'cancelado' ? `<button class="btn plain" data-s="novo" data-id="${o.id}">Reabrir</button>` : ''}
     </div></article>`;
 }
+/** Mapa do salão: cada mesa muda só a cor e o número quando chega pedido. */
+function renderSalao(mesaFiltro) {
+  const grade = $('#salao');
+  const ativas = tables.filter((t) => t.active).sort((a, b) => a.number - b.number);
+  if (grade.children.length !== ativas.length) {
+    grade.innerHTML = ativas.map((t) => `<button class="m-cel" role="listitem" data-mesa="${t.number}"><b>${t.number}</b><span></span></button>`).join('');
+  }
+  const agora = Date.now() / 1000;
+  const porMesa = new Map();
+  for (const o of orders) {
+    const m = porMesa.get(o.table) || { aguarda: 0, recente: false };
+    if (o.status === 'novo') m.aguarda++;
+    if (agora - o.created_at < 7200 && o.status !== 'cancelado') m.recente = true;
+    porMesa.set(o.table, m);
+  }
+  for (const cel of grade.children) {
+    const n = Number(cel.dataset.mesa), m = porMesa.get(n);
+    const estado = m?.aguarda ? 'aguarda' : m?.recente ? 'ativa' : 'livre';
+    const txt = m?.aguarda ? String(m.aguarda) : '';
+    if (cel.dataset.estado !== estado) cel.dataset.estado = estado;
+    const s = cel.querySelector('span'); if (s.textContent !== txt) s.textContent = txt;
+    cel.setAttribute('aria-pressed', String(n === mesaFiltro));
+    cel.setAttribute('aria-label', `Mesa ${n}: ${m?.aguarda ? `${m.aguarda} pedido${m.aguarda > 1 ? 's' : ''} esperando o garçom` : m?.recente ? 'pediu nas últimas 2 horas' : 'sem pedido'}`);
+  }
+}
+$('#salao').addEventListener('click', (e) => {
+  const c = e.target.closest('.m-cel'); if (!c) return;
+  const n = Number(c.dataset.mesa);
+  $('#fMesa').value = Number($('#fMesa').value) === n ? '' : n;
+  if ($('#fMesa').value) { filtro = ''; $('#fStatus').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === ''))); }
+  renderOrders(false);
+});
 $('#fStatus').onclick = (e) => {
   const b = e.target.closest('button'); if (!b) return;
   filtro = b.dataset.v;
@@ -419,7 +474,7 @@ function renderMenuAdm() {
         <button class="btn plain danger" data-act="catDel">Excluir</button>
         <button class="btn tint" data-act="prodNew">Adicionar produto</button></div>
       ${prods.map((p) => `<div class="prod ${p.available ? '' : 'indisp'}" data-id="${p.id}">
-        <button class="ph" data-act="img" aria-label="${p.image ? 'Trocar' : 'Adicionar'} foto de ${esc(p.name)}">${p.image ? `<img src="${esc(p.image)}" alt="">` : 'Foto'}</button>
+        <button class="ph" data-act="img" aria-label="${p.image ? 'Trocar' : 'Adicionar'} foto de ${esc(p.name)}" title="${p.image ? 'Trocar foto' : 'Ilustração. Toque para enviar a foto real'}">${p.image ? `<img src="${esc(/^https:\/\/images\.pexels\.com\//.test(p.image) ? p.image + '?auto=compress&fit=crop&w=112&h=112' : p.image)}" alt="" loading="lazy">` : window.Ilustra.produto(p.name, c.name)}</button>
         <div class="tx"><b>${esc(p.name)}</b><span class="t-foot">${esc(priceSummary(p))}${p.choice ? ' · ' + esc(p.choice.label) + ': ' + p.choice.items.map(esc).join(', ') : ''}</span></div>
         <label class="switch"><input type="checkbox" data-act="avail" ${p.available ? 'checked' : ''}> Disponível<span class="vh"> ${esc(p.name)}</span></label>
         <button class="btn plain" data-act="edit">Editar<span class="vh"> ${esc(p.name)}</span></button></div>`).join('') || '<p class="t-foot" style="padding:8px 0">Nenhum produto nesta categoria.</p>'}

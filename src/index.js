@@ -169,10 +169,12 @@ async function tableByCode(db, code) {
 
 async function loadPage(env, request) {
   if (pageCache) return pageCache;
-  const [html, css] = await Promise.all(
-    ['/mesa.html', '/ui.css'].map(async (f) => (await env.ASSETS.fetch(new Request(new URL(f, request.url)))).text())
+  const [html, css, ilustra] = await Promise.all(
+    ['/mesa.html', '/ui.css', '/ilustra.js'].map(async (f) => (await env.ASSETS.fetch(new Request(new URL(f, request.url)))).text())
   );
-  pageCache = html.replace('<!--UI_CSS-->', () => `<style>${css}</style>`);
+  pageCache = html
+    .replace('<!--UI_CSS-->', () => `<style>${css}</style>`)
+    .replace('<!--ILUSTRA-->', () => `<script>${ilustra}</script>`);
   return pageCache;
 }
 

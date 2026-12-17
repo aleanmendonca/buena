@@ -32,7 +32,7 @@ async function build(file) {
     collapseWhitespace: true,
     conservativeCollapse: false,
     removeComments: true,
-    ignoreCustomComments: [/^UI_CSS$/, /^BOOT$/], // marcadores que o servidor preenche
+    ignoreCustomComments: [/^UI_CSS$/, /^ILUSTRA$/, /^BOOT$/], // marcadores que o servidor preenche
     removeRedundantAttributes: true,
     removeScriptTypeAttributes: true,
     useShortDoctype: true,

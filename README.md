@@ -2,9 +2,9 @@
 
 Cardápio por QR Code. O servidor roda na Cloudflare e os dados ficam no Supabase.
 
-- **Cliente**: lê o QR Code da mesa e o cardápio abre na mesa certa, sem cadastro. Monta o pedido e envia. Na hora aparece "Pedido enviado", com o status ao vivo: enviado, na cozinha, entregue.
-- **Garçom**: usa um app instalável (PWA). Recebe notificação com o celular bloqueado, só das mesas dele. Toca em "Enviar à cozinha" e depois em "Marcar entregue".
-- **Administrador**: cria os acessos dos garçons, define quantas mesas existem e distribui as mesas. Também baixa o **PDF com todos os QR Codes** e edita o cardápio (preços, fotos e itens esgotados).
+- **Cliente**: lê o QR Code da mesa e o cardápio abre na mesa certa, sem cadastro. Navega pelas abas **Cardápio**, **Carrinho** e **Pedidos**, envia e acompanha na aba Pedidos: "Aguardando o garçom" e depois "Confirmado".
+- **Garçom**: usa um app instalável (PWA). Recebe notificação com o celular bloqueado, só das mesas dele, vê o que foi pedido, lança no sistema que já usa e toca em **Confirmar pedido**.
+- **Administrador**: acompanha o salão ao vivo (mesas esperando o garçom em destaque), cria os acessos dos garçons, define quantas mesas existem e distribui as mesas. Também baixa o **PDF com todos os QR Codes** e edita o cardápio (preços, fotos e itens esgotados).
 
 ## Endereços
 
@@ -44,6 +44,9 @@ Precisa de uma conta Cloudflare e de um projeto no Supabase. Este projeto roda c
 1. Crie o projeto em supabase.com. A região **South America (São Paulo)** fica mais perto do restaurante.
 2. Abra **SQL Editor → New query**, cole o arquivo **`supabase/instalar.sql`** inteiro e clique em **Run**.
 3. No fim, aparece a conferência: **160 mesas, 12 categorias e 79 produtos**.
+4. Se o banco já tinha sido criado antes das fotos, rode também `supabase/migrations/20261217140000_fotos.sql`.
+
+**Fotos:** 35 produtos (carnes, porções, caldos, drinks e sucos) usam fotos ilustrativas do [Pexels](https://www.pexels.com/license/), de uso comercial gratuito e sem atribuição obrigatória. Itens de marca (cervejas, destilados, refrigerantes, águas e vinhos) ficam com ilustração até você enviar a foto real pelo admin. A foto enviada sempre substitui a ilustrativa.
 
 Esse arquivo pode rodar de novo sem duplicar nada. Os arquivos em `supabase/migrations/` são os mesmos, separados, para quem usa a CLI do Supabase.
 

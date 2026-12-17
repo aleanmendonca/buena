@@ -2,7 +2,8 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const STATUS = { novo: 'Novo', cozinha: 'Na cozinha', entregue: 'Entregue', cancelado: 'Cancelado' };
+// 'cozinha' é o status interno de pedido confirmado pelo garçom
+const STATUS = { novo: 'Aguardando', cozinha: 'Confirmado', entregue: 'Confirmado', cancelado: 'Cancelado' };
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = {
   x: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
