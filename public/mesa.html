@@ -45,7 +45,7 @@ main { max-width: 720px; margin: 0 auto; padding: 20px 0 140px; }
 .add.tem { background: var(--accent-fill); color: #fff; }
 .vazio { text-align: center; padding: 48px 24px; color: var(--label-2); }
 
-/* abas fixas: Cardápio, Carrinho, Pedidos */
+/* abas fixas: Cardápio, Minhas escolhas, Pedidos */
 .view[hidden] { display: none !important; }
 body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .tabbar .tab { min-height: 52px; font-size: .75rem; }
@@ -88,8 +88,7 @@ legend.sec-label + * { clear: both; }
 .feito h2 { margin-bottom: 4px; }
 .card-steps { background: var(--bg-cell); border-radius: var(--radius-md); padding: 18px 16px; margin-top: 20px; text-align: left; }
 .ped-g .row { align-items: flex-start; }
-.aguarde { margin: 0 0 4px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--accent-tint); color: var(--label); font-size: 1rem; line-height: 1.4; text-align: center; }
-.aguarde b { color: var(--accent-text); }
+.aguarde-grande { margin: 6px auto 4px; max-width: 30ch; font-size: 1.3rem; line-height: 1.35; font-weight: 600; color: var(--label); }
 </style>
 </head>
 <body>
@@ -117,9 +116,9 @@ legend.sec-label + * { clear: both; }
 
 </div>
 
-<!-- ===== Aba Carrinho ===== -->
+<!-- ===== Aba Minhas escolhas ===== -->
 <section class="view pagina" id="v-carrinho" hidden aria-labelledby="tCarrinho">
-  <header><div><h1 class="t-large" id="tCarrinho">Carrinho</h1><p class="t-sub">Mesa <span class="mesaNum"></span>. O garçom vê o pedido e vem confirmar com você.</p></div></header>
+  <header><div><h1 class="t-large" id="tCarrinho">Minhas escolhas</h1><p class="t-sub">Mesa <span class="mesaNum"></span>. O garçom vê suas escolhas e vem confirmar com você.</p></div></header>
   <div id="cartBox"></div>
 </section>
 
@@ -135,8 +134,8 @@ legend.sec-label + * { clear: both; }
       <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4H21v15H7.5A2.5 2.5 0 0 0 5 21.5z"/><path d="M5 21.5A2.5 2.5 0 0 0 7.5 24H21v-5M10 9h7M10 13h5"/></svg>
       Cardápio</button>
     <button class="tab" role="tab" data-v="carrinho" aria-selected="false" aria-controls="v-carrinho">
-      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.6 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L23.4 9H7.2"/><circle cx="10.5" cy="22" r="1.6"/><circle cx="19.5" cy="22" r="1.6"/></svg>
-      <span id="tabCarrinhoTxt">Carrinho</span><span class="badge" id="nCarrinho" hidden></span></button>
+      <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="18" height="20" rx="3"/><path d="m8 9 1.6 1.6L12.5 7.5M8 16l1.6 1.6 2.9-3.1M15 9.5h3.5M15 16.5h3.5"/></svg>
+      <span id="tabCarrinhoTxt">Minhas escolhas</span><span class="badge" id="nCarrinho" hidden></span></button>
     <button class="tab" role="tab" data-v="pedidos" aria-selected="false" aria-controls="v-pedidos">
       <svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M10 9h6M10 13h6M10 17h3"/></svg>
       Pedidos<span class="ponto" id="pontoPedidos" hidden></span></button>
@@ -168,11 +167,11 @@ const ICON = {
   check: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m2.5 7.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 const STEPS = [
-  ['novo', 'Garçom chamado', 'Ele já está vendo seu pedido e vem até a mesa'],
+  ['novo', 'Pedido enviado', 'O garçom já está vendo e vem até a sua mesa'],
   ['cozinha', 'Confirmado na mesa', 'O garçom conferiu com você e mandou para a cozinha'],
   ['pronto', 'Pronto', 'Seu pedido está saindo da cozinha'],
 ];
-const STATUS_TXT = { novo: 'Garçom a caminho', cozinha: 'Na cozinha', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
+const STATUS_TXT = { novo: 'Aguardando o garçom', cozinha: 'Na cozinha', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
 const ABERTOS = ['novo', 'cozinha', 'pronto'];
 const passo = (st) => (st === 'entregue' ? 2 : STEPS.findIndex(([x]) => x === st));
 
@@ -312,7 +311,7 @@ function openItem(id) {
     const same = cart.find((l) => l.id === line.id && l.v === line.v && l.ch === line.ch && l.note === line.note);
     if (same) same.q = Math.min(50, same.q + q); else cart.push(line);
     saveCart(); buzz(12);
-    toast(`${q}× ${it.name} no carrinho`);
+    toast(`${q}× ${it.name} nas suas escolhas`);
   };
   $('#dlgItem').showModal();
 }
@@ -341,30 +340,28 @@ function saveCart() { store.set(CK, cart); renderTabs(); updateBadges(); if (aba
 function renderTabs() {
   const n = cart.reduce((s, l) => s + l.q, 0);
   const b = $('#nCarrinho'); b.hidden = !n; b.textContent = n;
-  $('.tab[data-v="carrinho"]').setAttribute('aria-label', n ? `Carrinho: ${n} ${n === 1 ? 'item' : 'itens'}, ${brl(cartTotal())}` : 'Carrinho vazio');
+  $('.tab[data-v="carrinho"]').setAttribute('aria-label', n ? `Minhas escolhas: ${n} ${n === 1 ? 'item' : 'itens'}` : 'Minhas escolhas: nenhum item');
   const abertos = orders.filter((o) => ABERTOS.includes(o.status)).length;
   $('#pontoPedidos').hidden = !abertos;
   $('.tab[data-v="pedidos"]').setAttribute('aria-label', abertos ? `Pedidos: ${abertos} em andamento` : 'Pedidos');
 }
-const ICON_CARRINHO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h3l2.6 12.4a2 2 0 0 0 2 1.6h9.2a2 2 0 0 0 2-1.5L23.4 9H7.2"/><circle cx="10.5" cy="22" r="1.6"/><circle cx="19.5" cy="22" r="1.6"/></svg>';
+const ICON_CARRINHO = '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="18" height="20" rx="3"/><path d="m8 9 1.6 1.6L12.5 7.5M8 16l1.6 1.6 2.9-3.1M15 9.5h3.5M15 16.5h3.5"/></svg>';
 function renderCart() {
   const box = $('#cartBox');
   if (!cart.length) {
-    box.innerHTML = `<div class="vazio-tela">${ICON_CARRINHO}<p>Seu carrinho está vazio. Escolha os itens no cardápio e eles aparecem aqui.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
+    box.innerHTML = `<div class="vazio-tela">${ICON_CARRINHO}<p>Você ainda não escolheu nada. Toque nos itens do cardápio e eles aparecem aqui.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
     return;
   }
   const focusKey = document.activeElement?.dataset?.k;
   box.innerHTML = `
     <div class="group"><div class="list">${cart.map((l, i) => { const it = products.get(l.id), v = it.v[l.v];
         return `<div class="row linha-c"><div class="grow"><b>${esc(it.name)}</b><span class="t-foot">${[v.n, l.ch, l.note].filter(Boolean).map(esc).join(' · ')}</span></div>
-          <div class="stepper" role="group" aria-label="Quantidade de ${esc(it.name)}"><button data-i="${i}" data-d="-1" data-k="m${i}" aria-label="${l.q === 1 ? 'Remover' : 'Diminuir'}">${ICON.minus}</button><output>${l.q}</output><button data-i="${i}" data-d="1" data-k="p${i}" aria-label="Aumentar">${ICON.plus}</button></div>
-          <span class="v">${brl(v.p * l.q)}</span></div>`; }).join('')}
+          <div class="stepper" role="group" aria-label="Quantidade de ${esc(it.name)}"><button data-i="${i}" data-d="-1" data-k="m${i}" aria-label="${l.q === 1 ? 'Remover' : 'Diminuir'}">${ICON.minus}</button><output>${l.q}</output><button data-i="${i}" data-d="1" data-k="p${i}" aria-label="Aumentar">${ICON.plus}</button></div></div>`; }).join('')}
       </div>
-      <div class="total"><span>Total</span><span class="num">${brl(cartTotal())}</span></div>
       <label class="sec-label" for="cNote" style="display:block">Recado para o garçom (opcional)</label>
       <textarea class="input" id="cNote" rows="2" maxlength="280" placeholder="Ex.: trazer as bebidas primeiro">${esc(cartNote)}</textarea>
     </div>
-    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Finalizar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span></button></div>`;
+    <div class="enviar-barra"><button class="btn prom lg wide" id="enviar"><span>Finalizar pedido</span></button></div>`;
   if (focusKey) box.querySelector(`[data-k="${focusKey}"]`)?.focus();
 }
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-ir]'); if (b) irPara(b.dataset.ir); });
@@ -393,7 +390,7 @@ async function send(btn) {
   } catch (e) {
     toast(e.message === 'Failed to fetch' ? 'Sem conexão. Verifique a internet e tente novamente.' : e.message, true);
     btn.disabled = false;
-    btn.innerHTML = `<span>Finalizar pedido</span><span class="sp"></span><span class="num">${brl(cartTotal())}</span>`;
+    btn.innerHTML = `<span>Finalizar pedido</span>`;
   }
 }
 
@@ -410,14 +407,15 @@ function showDone(o) {
   $('#doneBox').innerHTML = `<div class="grabber" aria-hidden="true"></div>
     <div class="sheet-b feito">
       <svg class="done-mark play" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44"/><path d="M27 45.5 39 57 62 32"/></svg>
-      <h2 class="t-large" id="doneTitle" style="font-size:1.75rem">Garçom chamado</h2>
-      <p class="t-sub">Ele já está vendo o seu pedido nº ${o.id} e vem até a mesa ${mesa} para confirmar com você.</p>
+      <h2 class="t-large" id="doneTitle" style="font-size:2rem">Ótimo!</h2>
+      <p class="aguarde-grande">Agora é só esperar o garçom chegar à sua mesa para confirmar o pedido.</p>
+      <p class="t-foot">Pedido nº ${o.id} · Mesa ${mesa}</p>
       <div class="card-steps" id="doneSteps">${stepsHtml(o.status)}</div>
     </div>
-    <div class="sheet-f" style="flex-direction:column;gap:8px"><p class="aguarde" role="note"><b>Ótimo!</b> Agora é só esperar o garçom chegar à sua mesa para confirmar o pedido.</p><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
+    <div class="sheet-f" style="flex-direction:column;gap:8px"><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
   hideToast();
   $('#dlgDone').showModal();
-  anuncia(`Garçom chamado. Ele vem até a mesa ${mesa} confirmar o pedido.`);
+  anuncia(`Ótimo! Agora é só esperar o garçom chegar à mesa ${mesa} para confirmar o pedido.`);
 }
 function updateDone(o) {
   if (!$('#dlgDone').open || doneId !== o.id) return;
