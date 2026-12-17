@@ -6,9 +6,12 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
 
-  // Arquivos estáticos (telas do cliente, garçom e admin)
+  // Antes de publicar, compacta public/ em dist/ (npm run build)
+  "build": { "command": "npm run build" },
+
+  // Arquivos estáticos (telas do cliente, garçom e admin), já compactados
   "assets": {
-    "directory": "public",
+    "directory": "dist",
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",

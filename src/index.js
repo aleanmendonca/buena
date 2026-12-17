@@ -171,7 +171,7 @@ async function loadPage(env, request) {
   const [html, css] = await Promise.all(
     ['/mesa.html', '/ui.css'].map(async (f) => (await env.ASSETS.fetch(new Request(new URL(f, request.url)))).text())
   );
-  pageCache = html.replace('/*UI_CSS*/', css);
+  pageCache = html.replace('<!--UI_CSS-->', () => `<style>${css}</style>`);
   return pageCache;
 }
 
@@ -184,7 +184,7 @@ async function mesaPage(request, env, db, code) {
   ]);
   if (!table || !table.ativa) return notActive();
   const boot = JSON.stringify({ token: code, mesa: table.numero, menu }).replace(/</g, '\\u003c');
-  return new Response(html.replace('/*BOOT*/null', boot), {
+  return new Response(html.replace('<!--BOOT-->', () => `<script>window.__BOOT=${boot}</script>`), {
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
   });
 }

@@ -35,53 +35,47 @@ Celular do cliente ──► Cloudflare Worker ──► Hyperdrive (pool) ─�
 
 ## Publicar (uma vez só)
 
-Precisa do Node 18+, da conta Cloudflare e de um projeto no Supabase.
+Precisa de uma conta Cloudflare e de um projeto no Supabase. Este projeto roda como **Worker com arquivos estáticos**. Ele fica em **Workers & Pages** no painel da Cloudflare, igual a um site do Pages, e publica sozinho a cada push no GitHub.
 
-### 1. Supabase: criar as tabelas
+> Por que não Pages "puro"? O app do garçom recebe pedidos ao vivo por um Durable Object, e o Pages não consegue criar Durable Objects sozinho. O Worker com arquivos estáticos é o caminho que a Cloudflare recomenda hoje para projetos novos. Na prática, a experiência é a mesma do Pages: Git, build automático e domínio próprio.
 
-No painel do Supabase, abra **SQL Editor** e rode, nesta ordem:
+### 1. Supabase: criar o banco
 
-1. `supabase/migrations/20261217120000_estrutura.sql` (tabelas e as 160 mesas)
-2. `supabase/migrations/20261217120100_cardapio.sql` (o cardápio da Buena Carne)
+1. Crie o projeto em supabase.com. A região **South America (São Paulo)** fica mais perto do restaurante.
+2. Abra **SQL Editor → New query**, cole o arquivo **`supabase/instalar.sql`** inteiro e clique em **Run**.
+3. No fim, aparece a conferência: **160 mesas, 12 categorias e 79 produtos**.
 
-Com a CLI do Supabase, `supabase db push` faz o mesmo.
+Esse arquivo pode rodar de novo sem duplicar nada. Os arquivos em `supabase/migrations/` são os mesmos, separados, para quem usa a CLI do Supabase.
 
 ### 2. Cloudflare: conexão com o Supabase (Hyperdrive)
 
-No Supabase, vá em **Connect** e copie a string de conexão do **Session pooler** (porta 5432). O Hyperdrive não funciona com o *Transaction pooler* (porta 6543).
+1. No Supabase, clique em **Connect** e copie a string de conexão do **Session pooler**, porta 5432. A do *Transaction pooler* (porta 6543) não serve. Troque `[YOUR-PASSWORD]` pela senha do banco.
+2. No painel da Cloudflare, vá em **Storage & Databases → Hyperdrive → Create configuration**, com o nome `buena-supabase` e essa string.
+3. Nas configurações dela, **desligue o Caching**. Com o cache ligado, os pedidos podem chegar até 60 s atrasados ao garçom.
+4. Copie o **ID** do Hyperdrive para `wrangler.jsonc`, no campo `hyperdrive[0].id`, e faça commit.
 
-```bash
-npm install
-npx wrangler login
+### 3. Cloudflare: bucket das fotos
 
-npx wrangler hyperdrive create buena-supabase --caching-disabled \
-  --connection-string="postgres://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
-```
+Em **Storage & Databases → R2 → Create bucket**, crie um bucket com o nome `buena-carne-fotos`.
 
-Copie o `id` que aparecer para `wrangler.jsonc`, no campo `hyperdrive[0].id`.
+### 4. Cloudflare: ligar ao GitHub
 
-**Importante:** use `--caching-disabled`. Com o cache ligado, a lista de pedidos do garçom pode chegar até 60 s atrasada.
+1. Vá em **Workers & Pages → Create → Import a repository** e escolha `aleanmendonca/buena`.
+2. O build e o deploy já vêm do `wrangler.jsonc`. Se o painel perguntar, use *Build command* vazio e *Deploy command* `npx wrangler deploy`.
+3. Depois do primeiro deploy, abra **Settings → Variables and Secrets** e adicione como **Secret**:
+   - `SETUP_KEY`: uma senha forte para criar o administrador;
+   - `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_JWK`: gere no seu computador com `npm install` e depois `npm run vapid`, e copie os dois valores.
+4. Em **Settings → Domains & Routes**, adicione o domínio, por exemplo `pedidos.buenacarne.com.br`. **Faça isso antes de baixar o PDF dos QR Codes**, porque o link impresso usa esse endereço.
 
-### 3. Fotos, chaves e publicação
+A partir daí, cada push no GitHub compacta os arquivos (`npm run build`) e publica sozinho.
 
-```bash
-# bucket das fotos
-npx wrangler r2 bucket create buena-carne-fotos
-
-# chaves das notificações (rode e cole os dois comandos que ele imprime)
-npm run vapid
-
-# chave para criar o administrador (invente uma senha forte)
-npx wrangler secret put SETUP_KEY
-
-npm run deploy
-```
+Pelo terminal também funciona: `npx wrangler login` e depois `npm run deploy`.
 
 Em `wrangler.jsonc`, troque `VAPID_SUBJECT` por um e-mail real de contato. A Apple recusa notificações sem esse campo.
 
-### 4. Domínio
+### Otimização dos arquivos
 
-No painel da Cloudflare, vá em **Workers & Pages → buena-carne-cardapio → Settings → Domains & Routes** e adicione, por exemplo, `pedidos.buenacarne.com.br`. **Faça isso antes de baixar o PDF dos QR Codes**, porque o link impresso usa o endereço em que o admin está aberto.
+`npm run build` gera a pasta `dist/` com HTML, CSS e JS compactados. Isso deixa os arquivos 17% menores, e a Cloudflare ainda aplica brotli por cima. O cliente baixa uma página só, de cerca de 12 KB compactada, com o cardápio e o CSS dentro. As fotos ficam no cache da borda com validade de um ano.
 
 ## Primeiro acesso
 
@@ -117,9 +111,8 @@ O botão **Testar aviso** mostra o motivo:
 npm install
 cp .dev.vars.exemplo .dev.vars        # preencha com: npm run vapid
 # Postgres local em 127.0.0.1:54322 (supabase start, ou um Postgres qualquer nessa porta)
-psql "postgres://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/migrations/20261217120000_estrutura.sql
-psql "postgres://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/migrations/20261217120100_cardapio.sql
-npm run dev                           # http://localhost:8787/admin
+psql "postgres://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/instalar.sql
+npm run dev                           # compacta e abre em http://localhost:8787/admin
 ```
 
 ## Estrutura
@@ -136,6 +129,8 @@ public/garcom.html    app do garçom (PWA)
 public/admin.html     painel do administrador
 public/app.js         código compartilhado entre garçom e admin
 public/sw.js          service worker das notificações
-supabase/migrations/  estrutura do banco + cardápio
+scripts/build.mjs     compacta public/ em dist/ antes de publicar
+supabase/instalar.sql banco completo para colar no SQL Editor do Supabase
+supabase/migrations/  o mesmo banco, em migrações separadas
 .claude/skills/       skills de design usadas no projeto (ver CLAUDE.md)
 ```

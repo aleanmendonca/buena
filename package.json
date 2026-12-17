@@ -5,12 +5,16 @@
   "type": "module",
   "description": "Cardápio digital por QR Code com pedidos direto para o garçom (Cloudflare Workers + Supabase)",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "vapid": "node scripts/gerar-vapid.mjs",
     "cardapio:sql": "node scripts/cardapio-buena-carne.mjs > supabase/migrations/20261217120100_cardapio.sql"
   },
   "devDependencies": {
+    "html-minifier-terser": "^7.2.0",
+    "lightningcss": "^1.28.2",
+    "terser": "^5.36.0",
     "wrangler": "^4.0.0"
   },
   "dependencies": {

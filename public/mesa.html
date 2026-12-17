@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Cardápio · Buena Carne</title>
-<style>/*UI_CSS*/</style>
+<!--UI_CSS-->
 <style>
 .top { padding: calc(12px + env(safe-area-inset-top)) 20px 12px; max-width: 720px; margin: 0 auto; }
 .top-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
@@ -85,8 +85,9 @@ legend.sec-label + * { clear: both; }
 <div class="toast glass" id="toast" role="status" aria-live="polite" popover="manual"></div>
 <div class="vh" id="anuncio" aria-live="polite"></div>
 
+<!--BOOT-->
 <script>
-const BOOT = /*BOOT*/null;
+const BOOT = window.__BOOT;
 const $ = (s, el = document) => el.querySelector(s);
 const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

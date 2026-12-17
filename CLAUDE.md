@@ -4,8 +4,8 @@ Cardápio digital por QR Code de uma churrascaria (Buena Carne). O cliente pede 
 
 ## Stack
 
-- Cloudflare Workers (`src/`) com arquivos estáticos em `public/`. Não há framework nem build de front-end.
-- Supabase Postgres via Hyperdrive (`src/db.js`, driver `postgres`). As migrações ficam em `supabase/migrations/`. Colunas e tabelas usam nomes em português.
+- Cloudflare Workers (`src/`) com arquivos estáticos em `public/`. Não há framework. O único build é `npm run build`, que compacta `public/` em `dist/`, a pasta publicada. Edite sempre em `public/`.
+- Supabase Postgres via Hyperdrive (`src/db.js`, driver `postgres`). As migrações ficam em `supabase/migrations/`, e `supabase/instalar.sql` junta todas para colar no SQL Editor (atualize os dois). Colunas e tabelas usam nomes em português.
 - O tempo real usa um Durable Object (`src/hub.js`). As notificações usam Web Push próprio (`src/push.js`).
 - Fotos no R2 (`IMAGES`).
 
@@ -43,7 +43,7 @@ npx skills add https://github.com/justinwetch/HIGAgentSkills --skill apple-hig
 
 ## Como verificar uma mudança
 
-1. Postgres local na porta 54322, com as migrações aplicadas (veja o README).
+1. Postgres local na porta 54322, com `supabase/instalar.sql` aplicado (veja o README).
 2. `npm run dev`.
 3. Tire screenshots com o Playwright das três telas (cliente no iPhone 13, garçom no Pixel 7, admin em 1280 px), nos modos claro e escuro e com `reducedMotion: 'reduce'`.
 4. Confirme que a chegada de um pedido novo não recria os cartões já existentes na tela do garçom: marque os elementos antes e confira depois.
