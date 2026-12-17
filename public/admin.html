@@ -183,7 +183,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
       <div class="grid12"><div class="kpis" id="kpis"></div></div>
       <section class="salao" aria-labelledby="tSalao">
         <div class="salao-h"><h2 id="tSalao" class="eyebrow">Salão agora</h2>
-          <span class="legenda"><i class="lg-aguarda"></i>Chamando o garçom <i class="lg-pronto"></i>Pedido pronto <i class="lg-ativa"></i>Pediu nas últimas 2 h <i class="lg-livre"></i>Sem pedido</span></div>
+          <span class="legenda"><i class="lg-aguarda"></i>Chamando o garçom <i class="lg-pronto"></i>Pedido pronto <i class="lg-ativa"></i>Ocupada <i class="lg-livre"></i>Sem pedido</span></div>
         <div class="salao-grade" id="salao" role="list"></div>
       </section>
       <div class="toolbar">
@@ -191,6 +191,7 @@ dialog.modal::backdrop { background: rgba(0,0,0,.36); }
           <button data-v="novo" aria-pressed="true">Chamados</button><button data-v="cozinha" aria-pressed="false">Na cozinha</button><button data-v="pronto" aria-pressed="false">Prontos</button><button data-v="entregue" aria-pressed="false">Entregues</button><button data-v="cancelado" aria-pressed="false">Cancelados</button><button data-v="" aria-pressed="false">Todos</button>
         </div>
         <label class="vh" for="fMesa">Filtrar por mesa</label><input class="input" id="fMesa" type="number" min="1" inputmode="numeric" placeholder="Mesa">
+        <button class="btn tint" id="btnLimpar" hidden>Limpar mesa</button>
       </div>
       <div class="pedidos" id="lista"></div><p class="vazio" id="vazio" hidden>Nenhum pedido com esse filtro.</p>
     </section>
@@ -245,7 +246,7 @@ async function start() {
   $('#origem').textContent = location.host;
   await Promise.all([loadUsers(), api('/api/admin/tables').then((d) => (tables = d.tables)).catch(() => {})]);
   await loadOrders();
-  conexao = live({ onOrder: upsert, onReconnect: loadOrders, onState: (s) => { $('#conn').className = 'conn ' + s; $('#connTxt').textContent = s === 'off' ? 'Sem conexão, tentando de novo.' : ''; } });
+  conexao = live({ onOrder: upsert, onReconnect: loadOrders, onTable: (m) => { cleared[m.table] = m.cleared; renderOrders(false); }, onState: (s) => { $('#conn').className = 'conn ' + s; $('#connTxt').textContent = s === 'off' ? 'Sem conexão, tentando de novo.' : ''; } });
 }
 
 for (const [form, errEl, path] of [['#formSetup', '#setupErr', '/api/setup'], ['#formLogin', '#loginErr', '/api/login']]) {
@@ -268,7 +269,8 @@ $('#nav').onclick = (e) => {
 };
 
 // ================= PEDIDOS =================
-async function loadOrders() { try { orders = (await api('/api/orders')).orders; renderOrders(false); } catch (e) { toast(e.message, true); } }
+let cleared = {};
+async function loadOrders() { try { const d = await api('/api/orders'); orders = d.orders; cleared = d.cleared || {}; renderOrders(false); } catch (e) { toast(e.message, true); } }
 function upsert(o) {
   const i = orders.findIndex((x) => x.id === o.id);
   if (i < 0) { orders.unshift(o); if (o.status === 'novo') beep(); }
@@ -286,6 +288,7 @@ function renderOrders(animate) {
   const passa = (o) => !filtro || o.status === filtro;
   const list = orders.filter((o) => passa(o) && (!mesa || o.table === mesa));
   renderSalao(mesa);
+  $('#btnLimpar').hidden = !mesa; if (mesa) $('#btnLimpar').textContent = `Limpar mesa ${mesa}`;
   reconcile($('#lista'), list, { key: (o) => o.id, sig: (o) => o.status + o.updated_at + (o.waiter || ''), render: linhaPedido, animateNew: animate });
   $('#vazio').hidden = list.length > 0;
 }
@@ -315,7 +318,7 @@ function renderSalao(mesaFiltro) {
     const m = porMesa.get(o.table) || { aguarda: 0, recente: false };
     if (o.status === 'novo') m.aguarda++;
     if (o.status === 'pronto') m.pronto = (m.pronto || 0) + 1;
-    if (agora - o.created_at < 7200 && o.status !== 'cancelado') m.recente = true;
+    if (agora - o.created_at < 7200 && o.status !== 'cancelado' && o.created_at > (cleared[o.table] || 0)) m.recente = true;
     porMesa.set(o.table, m);
   }
   for (const cel of grade.children) {
@@ -325,7 +328,7 @@ function renderSalao(mesaFiltro) {
     if (cel.dataset.estado !== estado) cel.dataset.estado = estado;
     const s = cel.querySelector('span'); if (s.textContent !== txt) s.textContent = txt;
     cel.setAttribute('aria-pressed', String(n === mesaFiltro));
-    cel.setAttribute('aria-label', `Mesa ${n}: ${m?.aguarda ? `${m.aguarda} pedido${m.aguarda > 1 ? 's' : ''} chamando o garçom` : m?.pronto ? 'pedido pronto para levar' : m?.recente ? 'pediu nas últimas 2 horas' : 'sem pedido'}`);
+    cel.setAttribute('aria-label', `Mesa ${n}: ${m?.aguarda ? `${m.aguarda} pedido${m.aguarda > 1 ? 's' : ''} chamando o garçom` : m?.pronto ? 'pedido pronto para levar' : m?.recente ? 'ocupada' : 'livre'}`);
   }
 }
 $('#salao').addEventListener('click', (e) => {
@@ -342,6 +345,12 @@ $('#fStatus').onclick = (e) => {
   renderOrders(false);
 };
 $('#fMesa').oninput = () => renderOrders(false);
+$('#btnLimpar').onclick = async (e) => {
+  const b = e.currentTarget, n = Number($('#fMesa').value); if (!n) return;
+  if (!confirmBtn(b, `Confirmar: limpar a mesa ${n}`)) return;
+  try { const d = await api(`/api/tables/${n}/clear`, { method: 'POST' }); cleared[d.table] = d.cleared; renderOrders(false); toast(`Mesa ${n} limpa. Pronta para o próximo grupo.`); }
+  catch (err) { toast(err.message, true); }
+};
 $('#lista').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-s]'); if (!b) return;
   if (b.dataset.s === 'cancelado' && !confirmBtn(b, 'Confirmar')) return;

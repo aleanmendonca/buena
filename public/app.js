@@ -123,7 +123,7 @@ function beep() {
 }
 
 // ---------- tempo real ----------
-function live({ onOrder, onReconnect, onState }) {
+function live({ onOrder, onTable, onReconnect, onState }) {
   let ws, tries = 0, pingT, first = true, stopped = false;
   const connect = () => {
     if (stopped) return;
@@ -134,7 +134,7 @@ function live({ onOrder, onReconnect, onState }) {
       if (!first) onReconnect(); first = false;
       clearInterval(pingT); pingT = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
     };
-    ws.onmessage = (e) => { if (e.data === 'pong') return; try { const m = JSON.parse(e.data); if (m.type === 'order') onOrder(m.order); } catch {} };
+    ws.onmessage = (e) => { if (e.data === 'pong') return; try { const m = JSON.parse(e.data); if (m.type === 'order') onOrder(m.order); else if (m.type === 'table') onTable?.(m); } catch {} };
     ws.onclose = () => { clearInterval(pingT); onState('off'); if (!stopped) setTimeout(connect, Math.min(15000, 1000 * 2 ** tries++)); };
   };
   connect();

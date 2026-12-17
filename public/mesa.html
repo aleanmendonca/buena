@@ -61,7 +61,6 @@ body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .enviar-barra { position: sticky; bottom: calc(70px + env(safe-area-inset-bottom)); padding: 12px 16px 4px; }
 .ped-card { background: var(--bg-cell); border-radius: var(--radius-md); overflow: hidden; }
 .ped-card .topo-ped { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px 6px; }
-.ped-card .steps { padding: 10px 16px 16px; }
 .ped-card .itens-ped { border-top: .5px solid var(--separator); }
 .ped-card .itens-ped li { display: flex; gap: 10px; padding: 10px 16px; }
 .ped-card .itens-ped li + li { border-top: .5px solid var(--separator); }
@@ -166,20 +165,15 @@ const ICON = {
   x: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m1 1 10 10M11 1 1 11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   check: '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="m2.5 7.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
-const STEPS = [
-  ['novo', 'Pedido enviado', 'O garçom já está vendo e vem até a sua mesa'],
-  ['cozinha', 'Confirmado na mesa', 'O garçom conferiu com você e mandou para a cozinha'],
-  ['pronto', 'Pronto', 'Seu pedido está saindo da cozinha'],
-];
 const STATUS_TXT = { novo: 'Aguardando o garçom', cozinha: 'Na cozinha', pronto: 'Pronto', entregue: 'Entregue', cancelado: 'Cancelado' };
 const ABERTOS = ['novo', 'cozinha', 'pronto'];
-const passo = (st) => (st === 'entregue' ? 2 : STEPS.findIndex(([x]) => x === st));
 
 let menu = BOOT.menu;
 const token = BOOT.token, mesa = BOOT.mesa;
 const CK = 'cart:' + token, OK = 'orders:' + token;
 let cart = store.get(CK, []);
-let orders = store.get(OK, []).filter((o) => Date.now() - o.at < 8 * 3600e3);
+// Pedidos de antes da última limpeza da mesa (outro grupo) não aparecem
+let orders = store.get(OK, []).filter((o) => Date.now() - o.at < 8 * 3600e3 && o.at > (BOOT.limpa || 0) * 1000);
 let products = new Map();
 let cartNote = '';
 const catOf = new Map();
@@ -396,12 +390,6 @@ async function send(btn) {
 
 // ---------- pedido enviado: o momento ----------
 let doneId = null;
-function stepsHtml(status) {
-  const idx = passo(status);
-  return `<ol class="steps">${STEPS.map(([s, t, sub], i) => `
-    <li class="step ${i <= idx ? 'on' : ''} ${i === idx ? 'now' : ''}" ${i === idx ? 'aria-current="step"' : ''}>
-      <span class="dot">${ICON.check}</span><div><b>${t}</b><span>${i <= idx ? sub : ''}</span></div></li>`).join('')}</ol>`;
-}
 function showDone(o) {
   doneId = o.id;
   $('#doneBox').innerHTML = `<div class="grabber" aria-hidden="true"></div>
@@ -410,21 +398,11 @@ function showDone(o) {
       <h2 class="t-large" id="doneTitle" style="font-size:2rem">Ótimo!</h2>
       <p class="aguarde-grande">Agora é só esperar o garçom chegar à sua mesa para confirmar o pedido.</p>
       <p class="t-foot">Pedido nº ${o.id} · Mesa ${mesa}</p>
-      <div class="card-steps" id="doneSteps">${stepsHtml(o.status)}</div>
     </div>
     <div class="sheet-f" style="flex-direction:column;gap:8px"><button class="btn prom lg wide" data-close data-ir="pedidos">Acompanhar pedido</button><button class="btn plain wide" data-close data-ir="menu">Continuar pedindo</button></div>`;
   hideToast();
   $('#dlgDone').showModal();
   anuncia(`Ótimo! Agora é só esperar o garçom chegar à mesa ${mesa} para confirmar o pedido.`);
-}
-function updateDone(o) {
-  if (!$('#dlgDone').open || doneId !== o.id) return;
-  const idx = passo(o.status);
-  $('#doneSteps').querySelectorAll('.step').forEach((li, i) => {
-    li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
-    li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
-    li.querySelector('span:not(.dot)').textContent = i <= idx ? STEPS[i][2] : '';
-  });
 }
 $('#dlgDone').addEventListener('close', () => { doneId = null; });
 
@@ -434,7 +412,7 @@ function pedidoHtml(o) {
   const hora = new Date(o.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   return `<article class="group ped-card" data-ped="${o.id}" aria-label="Pedido ${o.id}">
     <div class="topo-ped"><span class="t-foot">Pedido nº ${o.id} · ${hora} · ${brl(o.total || 0)}</span><span class="status st-${o.status}" data-st="${o.id}">${STATUS_TXT[o.status]}</span></div>
-    ${o.status === 'cancelado' ? '<p class="t-sub" style="padding:4px 16px 14px">Este pedido foi cancelado. Fale com o garçom.</p>' : `<div data-steps="${o.id}">${stepsHtml(o.status)}</div>`}
+    ${o.status === 'cancelado' ? '<p class="t-sub" style="padding:4px 16px 14px">Este pedido foi cancelado. Fale com o garçom.</p>' : ''}
     <ul class="itens-ped">${o.items.map((i) => `<li><span class="q">${i.q}×</span><span>${esc(i.n)}${i.v || i.ch ? `<span class="t-foot" style="display:block">${[i.v, i.ch].filter(Boolean).map(esc).join(' · ')}</span>` : ''}</span></li>`).join('')}</ul>
   </article>`;
 }
@@ -443,19 +421,13 @@ function renderPedidos() {
     ? orders.map(pedidoHtml).join('') + '<p class="conta">Para pedir a conta, chame o garçom.</p>'
     : `<div class="vazio-tela">${ICON_PEDIDOS}<p>Nenhum pedido ainda. Monte o pedido no cardápio e chame o garçom: aqui você acompanha a confirmação e quando estiver pronto.</p><button class="btn tint" data-ir="menu">Ver cardápio</button></div>`;
 }
-/** Atualiza só o pedido que mudou (status e linha do tempo), sem redesenhar a tela. */
+/** Atualiza só o status do pedido que mudou, sem redesenhar a tela. */
 function atualizaPedido(o) {
   const pill = document.querySelector(`[data-st="${o.id}"]`);
   if (pill) { pill.className = `status st-${o.status}`; pill.textContent = STATUS_TXT[o.status]; }
   const card = document.querySelector(`[data-ped="${o.id}"]`);
   if (!card) return;
-  if (o.status === 'cancelado') { card.outerHTML = pedidoHtml(o); return; }
-  const idx = passo(o.status);
-  card.querySelectorAll('.step').forEach((li, i) => {
-    li.classList.toggle('on', i <= idx); li.classList.toggle('now', i === idx);
-    li.toggleAttribute('aria-current', i === idx); if (i === idx) li.setAttribute('aria-current', 'step');
-    li.querySelector('span:not(.dot)').textContent = i <= idx ? STEPS[i][2] : '';
-  });
+  if (o.status === 'cancelado') card.outerHTML = pedidoHtml(o);
 }
 
 // ---------- acompanhamento do status (só os campos mudam) ----------
@@ -474,7 +446,6 @@ async function poll(skipFetch) {
         const o = orders.find((x) => x.id === s.id);
         if (!o || o.status === s.status) continue;
         o.status = s.status; mudou = true;
-        updateDone(o);
         atualizaPedido(o);
         const msg = { cozinha: `Pedido nº ${o.id} confirmado e enviado à cozinha`, pronto: `Pedido nº ${o.id} está pronto e saindo da cozinha`, cancelado: `Pedido nº ${o.id} foi cancelado. Fale com o garçom.` }[o.status];
         if (msg) { toast(msg, o.status === 'cancelado'); anuncia(msg); buzz(10); }

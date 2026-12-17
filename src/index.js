@@ -114,6 +114,7 @@ async function route(request, env, ctx, db) {
   // ---------- garçom ----------
   if (p === '/api/orders' && m === 'GET') return listOrders(db, user);
   if ((r = p.match(/^\/api\/orders\/(\d+)$/)) && m === 'PATCH') return updateOrder(request, env, ctx, db, user, int(r[1]));
+  if ((r = p.match(/^\/api\/tables\/(\d+)\/clear$/)) && m === 'POST') return clearTable(env, ctx, db, user, int(r[1]));
   if (p === '/api/my-tables') {
     const rows = await db.sql`select numero from mesas where garcom_id = ${user.id} and ativa order by numero`;
     return json({ tables: rows.map((t) => t.numero) });
@@ -165,7 +166,7 @@ function invalidateMenu() {
 async function tableByCode(db, code) {
   const hit = tableCache.get(code);
   if (hit && hit.until > Date.now()) return hit.table;
-  const [table] = await db.sql`select numero, ativa from mesas where codigo = ${code}`;
+  const [table] = await db.sql`select numero, ativa, coalesce(extract(epoch from limpa_em)::int, 0) as limpa from mesas where codigo = ${code}`;
   if (tableCache.size > 5000) tableCache.clear();
   tableCache.set(code, { table: table || null, until: Date.now() + 30_000 });
   return table || null;
@@ -190,7 +191,7 @@ async function mesaPage(request, env, db, code) {
     loadPage(env, request),
   ]);
   if (!table || !table.ativa) return notActive();
-  const boot = JSON.stringify({ token: code, mesa: table.numero, menu }).replace(/</g, '\\u003c');
+  const boot = JSON.stringify({ token: code, mesa: table.numero, limpa: table.limpa, menu }).replace(/</g, '\\u003c');
   return new Response(html.replace('<!--BOOT-->', () => `<script>window.__BOOT=${boot}</script>`), {
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
   });
@@ -278,6 +279,12 @@ async function tableOrders(db, code, idsParam) {
   return json({ orders: rows });
 }
 
+async function clearedTables(db) {
+  const rows = await db.sql`select numero, extract(epoch from limpa_em)::int as t from mesas
+    where limpa_em > now() - ${OPEN_HOURS + ' hours'}::interval`;
+  return Object.fromEntries(rows.map((x) => [x.numero, x.t]));
+}
+
 async function listOrders(db, user) {
   if (user.role === 'cozinha') {
     const rows = await db.sql`select ${ORDER_COLS(db.sql)}, u.nome as waiter from pedidos p left join usuarios u on u.id = p.garcom_id
@@ -291,7 +298,22 @@ async function listOrders(db, user) {
     : await db.sql`select ${ORDER_COLS(db.sql)} from pedidos p
         where p.criado_em > now() - ${OPEN_HOURS + ' hours'}::interval and (p.garcom_id = ${user.id} or p.garcom_id is null)
         order by p.id desc limit 300`;
-  return json({ orders: rows, now: Math.floor(Date.now() / 1000) });
+  return json({ orders: rows, cleared: await clearedTables(db), now: Math.floor(Date.now() / 1000) });
+}
+
+/** Limpa a mesa quando um grupo sai e outro chega. Só sem pedido em aberto. */
+async function clearTable(env, ctx, db, user, numero) {
+  if (!['garcom', 'admin'].includes(user.role)) return err('Só o garçom ou o administrador limpa a mesa', 403);
+  const [mesa] = await db.sql`select id, garcom_id, limpa_em from mesas where numero = ${numero} and ativa`;
+  if (!mesa) return err('Mesa não encontrada', 404);
+  if (user.role === 'garcom' && mesa.garcom_id && mesa.garcom_id !== user.id) return err('Esta mesa é de outro garçom', 403);
+  const [{ n }] = await db.sql`select count(*)::int as n from pedidos where mesa_id = ${mesa.id}
+    and status in ('novo', 'cozinha', 'pronto') and criado_em > coalesce(${mesa.limpa_em}::timestamptz, '-infinity')`;
+  if (n) return err(`A mesa ${numero} ainda tem ${n === 1 ? 'um pedido' : n + ' pedidos'} em aberto. Marque como entregue ou cancele antes de limpar.`, 409);
+  const [{ t }] = await db.sql`update mesas set limpa_em = now() where id = ${mesa.id} returning extract(epoch from limpa_em)::int as t`;
+  tableCache.clear();
+  ctx.waitUntil(broadcast(env, ['admin', 'garcons'], { type: 'table', table: numero, cleared: t }));
+  return json({ ok: true, table: numero, cleared: t });
 }
 
 async function updateOrder(request, env, ctx, db, user, id) {

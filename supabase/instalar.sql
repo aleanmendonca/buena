@@ -243,6 +243,10 @@ create index if not exists pedidos_status_idx on pedidos(status, criado_em desc)
 -- Sem fotos de banco de imagens: os produtos só mostram foto enviada pelo admin.
 update produtos set foto = null where foto like 'https://images.pexels.com/%';
 
+-- Limpar a mesa: o garçom marca quando um grupo sai e outro chega.
+-- Os pedidos de antes somem do acompanhamento do cliente e do mapa do salão.
+alter table mesas add column if not exists limpa_em timestamptz;
+
 commit;
 
 -- Conferência: deve mostrar 160 mesas, 12 categorias e 79 produtos

@@ -139,3 +139,8 @@ supabase/instalar.sql banco completo para colar no SQL Editor do Supabase
 supabase/migrations/  o mesmo banco, em migrações separadas
 .claude/skills/       skills de design usadas no projeto (ver CLAUDE.md)
 ```
+
+
+## Limpar mesa
+
+Quando um grupo sai e outro chega, o garçom abre a aba **Mesas** no app e toca em **Limpar mesa** (o admin faz o mesmo filtrando a mesa em Pedidos). Os pedidos de antes somem do acompanhamento do cliente e do mapa do salão. Só funciona sem pedido em aberto. Precisa da coluna `mesas.limpa_em` (migração `20261217180000_limpar_mesa.sql`, já incluída no `atualizar.sql`).
