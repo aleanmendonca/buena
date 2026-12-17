@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5E1621">
+<title>Cardápio · Buena Carne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --vinho:#5E1621; --vinho-2:#7C2230; --ouro:#C99A3B; --ouro-claro:#F1E2BF;
+  --chao:#F3EFEA; --papel:#FFFFFF; --tinta:#231815; --suave:#6F625C; --linha:#E6DFD7;
+  --ok:#2F7A4B; --info:#9A6A12; --erro:#B3261E;
+  --serif:'Bitter',Georgia,serif; --sans:'Figtree',system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-top:120px}
+body{font:16px/1.45 var(--sans);color:var(--tinta);background:var(--chao);padding-bottom:110px;min-height:100dvh}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
+
+header.top{background:var(--vinho);color:#fff;padding:18px 16px 16px;padding-top:max(18px,env(safe-area-inset-top))}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:720px;margin:0 auto}
+.marca{font:800 26px/1 var(--serif);letter-spacing:-.01em}
+.marca small{display:block;font:600 12px/1.4 var(--sans);color:var(--ouro-claro);letter-spacing:.04em;margin-top:4px}
+.mesa{background:var(--ouro);color:var(--vinho);border-radius:10px;padding:6px 12px 7px;text-align:center;line-height:1;box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+.mesa span{display:block;font:600 11px/1 var(--sans);margin-bottom:3px}
+.mesa b{font:800 26px/1 var(--serif)}
+
+nav.cats{position:sticky;top:0;z-index:5;background:var(--chao);border-bottom:1px solid var(--linha)}
+.cats-in{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;max-width:720px;margin:0 auto;scrollbar-width:none}
+.cats-in::-webkit-scrollbar{display:none}
+.cats a{flex:none;text-decoration:none;color:var(--suave);font-weight:600;font-size:14px;padding:8px 13px;border-radius:999px;background:var(--papel);border:1px solid var(--linha);white-space:nowrap}
+.cats a.on{background:var(--vinho);border-color:var(--vinho);color:#fff}
+.busca{max-width:720px;margin:0 auto;padding:0 16px 10px}
+.busca input{width:100%;border:1px solid var(--linha);background:var(--papel);border-radius:12px;padding:10px 14px;font-size:15px}
+
+main{max-width:720px;margin:0 auto;padding:8px 16px}
+section.cat{padding-top:18px}
+section.cat h2{font:800 22px/1.2 var(--serif);color:var(--vinho);margin-bottom:6px}
+.lista{background:var(--papel);border-radius:14px;border:1px solid var(--linha);overflow:hidden}
+.item{display:flex;gap:12px;width:100%;text-align:left;padding:14px;border-top:1px solid var(--linha);align-items:flex-start}
+.item:first-child{border-top:0}
+.item:active{background:#FBF8F4}
+.item .tx{flex:1;min-width:0}
+.item h3{font-size:16px;font-weight:700;line-height:1.3}
+.item p{font-size:13.5px;color:var(--suave);margin-top:2px}
+.item .pr{font:700 15px/1 var(--serif);color:var(--vinho);margin-top:8px;font-variant-numeric:tabular-nums}
+.item .pr em{font:500 12px var(--sans);color:var(--suave);font-style:normal}
+.item img{width:84px;height:84px;object-fit:cover;border-radius:10px;flex:none;background:var(--chao)}
+.item .qt{flex:none;align-self:center;min-width:28px;height:28px;border-radius:999px;background:var(--vinho);color:#fff;font-weight:700;font-size:13px;display:grid;place-items:center;padding:0 8px}
+.vazio{padding:40px 8px;text-align:center;color:var(--suave)}
+
+.barra{position:fixed;left:0;right:0;bottom:0;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));z-index:20;pointer-events:none}
+.barra-in{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.barra button{pointer-events:auto}
+.btn-carrinho{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--vinho);color:#fff;border-radius:14px;padding:15px 18px;font-weight:700;font-size:16px;box-shadow:0 10px 30px -8px rgba(94,22,33,.55)}
+.btn-carrinho .n{background:var(--ouro);color:var(--vinho);border-radius:8px;padding:2px 9px;margin-right:10px;font-size:14px}
+.btn-pedidos{align-self:center;background:var(--papel);border:1px solid var(--linha);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;box-shadow:0 4px 14px -6px rgba(0,0,0,.25)}
+.btn-pedidos .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--info);margin-right:6px;vertical-align:1px}
+
+dialog{border:0;padding:0;max-width:720px;width:100%;margin:auto auto 0;border-radius:20px 20px 0 0;background:var(--papel);color:var(--tinta);max-height:92dvh}
+dialog::backdrop{background:rgba(35,24,21,.5)}
+dialog[open]{animation:sobe .22s ease-out}
+@keyframes sobe{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+.sh{display:flex;flex-direction:column;max-height:92dvh}
+.sh-h{padding:18px 18px 8px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.sh-h h3{font:800 21px/1.2 var(--serif)}
+.sh-h p{color:var(--suave);font-size:14px;margin-top:4px}
+.fechar{width:36px;height:36px;border-radius:50%;background:var(--chao);font-size:20px;line-height:1;flex:none}
+.sh-b{padding:4px 18px 12px;overflow-y:auto}
+.sh-f{padding:12px 18px;padding-bottom:max(14px,env(safe-area-inset-bottom));border-top:1px solid var(--linha);display:flex;gap:12px;align-items:center}
+.foto{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px;margin-bottom:12px}
+.grupo{margin:14px 0}
+.grupo h4{font-size:14px;font-weight:700;margin-bottom:8px}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px}
+.opcoes label{position:relative}
+.opcoes input{position:absolute;opacity:0}
+.opcoes span{display:block;border:1.5px solid var(--linha);border-radius:12px;padding:10px 14px;font-weight:600;font-size:15px}
+.opcoes span small{display:block;font:700 13px var(--serif);color:var(--vinho);margin-top:2px}
+.opcoes input:checked+span{border-color:var(--vinho);background:#FBF1F2}
+.opcoes input:focus-visible+span{outline:3px solid var(--ouro)}
+textarea{width:100%;border:1px solid var(--linha);border-radius:12px;padding:10px 12px;resize:none;font-size:15px;min-height:46px}
+.stepper{display:flex;align-items:center;border:1px solid var(--linha);border-radius:12px;flex:none}
+.stepper button{width:44px;height:48px;font-size:22px;font-weight:600;color:var(--vinho)}
+.stepper b{min-width:24px;text-align:center;font-size:17px}
+.primario{flex:1;background:var(--vinho);color:#fff;border-radius:12px;padding:14px 16px;font-weight:700;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.primario:disabled{opacity:.55}
+.linha-c{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--linha);align-items:center}
+.linha-c .tx{flex:1;min-width:0}
+.linha-c .tx b{display:block;font-weight:700}
+.linha-c .tx small{color:var(--suave);font-size:13px;display:block}
+.linha-c .v{font:700 15px var(--serif);color:var(--vinho);white-space:nowrap}
+.linha-c .stepper button{width:36px;height:38px;font-size:19px}
+.total{display:flex;justify-content:space-between;font:800 18px var(--serif);padding:14px 0 4px}
+.aviso{font-size:13px;color:var(--suave);margin-top:6px}
+.ped{border:1px solid var(--linha);border-radius:14px;padding:12px 14px;margin:10px 0}
+.ped-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:14px;color:var(--suave)}
+.ped ul{list-style:none;font-size:15px}
+.pill{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+.st-novo{background:#FFF3D6;color:var(--info)}
+.st-cozinha{background:#E3F1E8;color:var(--ok)}
+.st-entregue{background:#ECE8E4;color:var(--suave)}
+.st-cancelado{background:#FBE5E3;color:var(--erro)}
+.toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+.toast.erro{background:var(--erro)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <div class="marca">Buena Carne<small>Churrascaria · cardápio</small></div>
+    <div class="mesa" aria-label="Sua mesa"><span>Mesa</span><b id="mesaN"></b></div>
+  </div>
+</header>
+<nav class="cats" aria-label="Categorias">
+  <div class="cats-in" id="cats"></div>
+  <div class="busca"><input id="busca" type="search" placeholder="Buscar no cardápio" autocomplete="off" aria-label="Buscar no cardápio"></div>
+</nav>
+<main id="menu"></main>
+
+<div class="barra"><div class="barra-in">
+  <button class="btn-pedidos" id="btnPedidos" hidden></button>
+  <button class="btn-carrinho" id="btnCarrinho" hidden><span><span class="n" id="cN"></span>Ver pedido</span><span id="cT"></span></button>
+</div></div>
+
+<dialog id="dlgItem"><form method="dialog" class="sh" id="formItem"></form></dialog>
+<dialog id="dlgCart"><div class="sh" id="cartBox"></div></dialog>
+<dialog id="dlgPedidos"><div class="sh" id="pedBox"></div></dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const BOOT = /*BOOT*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const brl = (c) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const STATUS = { novo: 'Enviado ao garçom', cozinha: 'Na cozinha', entregue: 'Entregue', cancelado: 'Cancelado' };
+
+let menu = BOOT.menu;
+const token = BOOT.token;
+const CK = 'cart:' + token, OK = 'orders:' + token;
+let cart = store.get(CK, []);
+let orders = store.get(OK, []).filter((o) => Date.now() - o.at < 8 * 3600e3);
+let products = new Map();
+function indexMenu() { products = new Map(); menu.categories.forEach((c) => c.items.forEach((i) => products.set(i.id, i))); }
+indexMenu();
+cart = cart.filter((l) => products.has(l.id) && products.get(l.id).v[l.v]);
+$('#mesaN').textContent = BOOT.mesa;
+
+function priceLabel(it) {
+  if (it.v.length === 1) return `${brl(it.v[0].p)}${it.v[0].n ? ` <em>${esc(it.v[0].n)}</em>` : ''}`;
+  const min = Math.min(...it.v.map((v) => v.p));
+  return `<em>a partir de</em> ${brl(min)}`;
+}
+function qtyInCart(id) { return cart.filter((l) => l.id === id).reduce((n, l) => n + l.q, 0); }
+
+function renderMenu(filter = '') {
+  const f = filter.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let html = '';
+  for (const c of menu.categories) {
+    const items = f ? c.items.filter((i) => norm(i.name + ' ' + i.d).includes(f)) : c.items;
+    if (!items.length) continue;
+    html += `<section class="cat" id="c${c.id}"><h2>${esc(c.name)}</h2><div class="lista">` +
+      items.map((i) => {
+        const q = qtyInCart(i.id);
+        return `<button class="item" data-id="${i.id}"><div class="tx"><h3>${esc(i.name)}</h3>${i.d ? `<p>${esc(i.d)}</p>` : ''}<div class="pr">${priceLabel(i)}</div></div>` +
+          (i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy" decoding="async" width="84" height="84">` : '') +
+          (q ? `<span class="qt" aria-label="${q} no pedido">${q}</span>` : '') + `</button>`;
+      }).join('') + `</div></section>`;
+  }
+  $('#menu').innerHTML = html || `<p class="vazio">Nada encontrado para “${esc(filter)}”.</p>`;
+  $('#cats').innerHTML = menu.categories.map((c) => `<a href="#c${c.id}" data-c="${c.id}">${esc(c.name)}</a>`).join('');
+  spy();
+}
+
+let observer;
+function spy() {
+  observer?.disconnect();
+  observer = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) {
+      const id = e.target.id.slice(1);
+      document.querySelectorAll('#cats a').forEach((a) => a.classList.toggle('on', a.dataset.c === id));
+      $(`#cats a[data-c="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    }
+  }, { rootMargin: '-130px 0px -65% 0px' });
+  document.querySelectorAll('section.cat').forEach((s) => observer.observe(s));
+}
+
+$('#menu').addEventListener('click', (e) => { const b = e.target.closest('.item'); if (b) openItem(Number(b.dataset.id)); });
+$('#busca').addEventListener('input', (e) => renderMenu(e.target.value));
+
+// ---------- item ----------
+function openItem(id) {
+  const it = products.get(id);
+  let q = 1;
+  const f = $('#formItem');
+  f.innerHTML = `
+    <div class="sh-h"><div><h3>${esc(it.name)}</h3>${it.d ? `<p>${esc(it.d)}</p>` : ''}</div><button class="fechar" value="x" aria-label="Fechar">×</button></div>
+    <div class="sh-b">
+      ${it.img ? `<img class="foto" src="${esc(it.img)}" alt="">` : ''}
+      ${it.v.length > 1 ? `<div class="grupo"><h4>Tamanho</h4><div class="opcoes">${it.v.map((v, i) => `<label><input type="radio" name="v" value="${i}" ${i === 0 ? 'checked' : ''}><span>${esc(v.n)}<small>${brl(v.p)}</small></span></label>`).join('')}</div></div>` : ''}
+      ${it.ch ? `<div class="grupo"><h4>${esc(it.ch.label)}</h4><div class="opcoes">${it.ch.items.map((c) => `<label><input type="radio" name="ch" value="${esc(c)}" required><span>${esc(c)}</span></label>`).join('')}</div></div>` : ''}
+      <div class="grupo"><h4>Observação <span style="font-weight:500;color:var(--suave)">(opcional)</span></h4><textarea name="note" rows="1" maxlength="140" placeholder="Ex.: ao ponto, sem gelo"></textarea></div>
+    </div>
+    <div class="sh-f">
+      <div class="stepper"><button type="button" data-d="-1" aria-label="Menos">−</button><b id="iq">1</b><button type="button" data-d="1" aria-label="Mais">+</button></div>
+      <button class="primario" type="submit" value="add"><span>Adicionar</span><span id="ip"></span></button>
+    </div>`;
+  const upd = () => { const v = Number(f.v?.value || 0); $('#iq', f).textContent = q; $('#ip', f).textContent = brl(it.v[v].p * q); };
+  f.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { q = Math.max(1, Math.min(50, q + Number(b.dataset.d))); upd(); });
+  f.onchange = upd; upd();
+  f.onsubmit = (e) => {
+    if (e.submitter?.value !== 'add') return;
+    if (it.ch && !f.ch.value) { e.preventDefault(); toast(`Escolha ${it.ch.label.toLowerCase()}`, true); return; }
+    const line = { id, v: Number(f.v?.value || 0), ch: it.ch ? f.ch.value : '', note: f.note.value.trim(), q };
+    const same = cart.find((l) => l.id === line.id && l.v === line.v && l.ch === line.ch && l.note === line.note);
+    if (same) same.q = Math.min(50, same.q + q); else cart.push(line);
+    saveCart(); toast(`${q}× ${it.name} adicionado`);
+  };
+  $('#dlgItem').showModal();
+}
+
+// ---------- carrinho ----------
+function cartTotal() { return cart.reduce((s, l) => s + products.get(l.id).v[l.v].p * l.q, 0); }
+function saveCart() { store.set(CK, cart); renderBar(); renderMenu($('#busca').value); if ($('#dlgCart').open) renderCart(); }
+function renderBar() {
+  const n = cart.reduce((s, l) => s + l.q, 0);
+  $('#btnCarrinho').hidden = !n;
+  $('#cN').textContent = n; $('#cT').textContent = brl(cartTotal());
+  const open = orders.filter((o) => o.status === 'novo' || o.status === 'cozinha');
+  $('#btnPedidos').hidden = !orders.length;
+  $('#btnPedidos').innerHTML = open.length ? `<span class="dot"></span>${open.length === 1 ? '1 pedido em andamento' : open.length + ' pedidos em andamento'}` : 'Seus pedidos';
+}
+let cartNote = '';
+function renderCart() {
+  if (!cart.length) { $('#dlgCart').close(); return; }
+  $('#cartBox').innerHTML = `
+    <div class="sh-h"><div><h3>Seu pedido</h3><p>Mesa ${BOOT.mesa} · confira antes de enviar</p></div><button class="fechar" data-close aria-label="Fechar">×</button></div>
+    <div class="sh-b">
+      ${cart.map((l, i) => { const it = products.get(l.id), v = it.v[l.v];
+        return `<div class="linha-c"><div class="tx"><b>${esc(it.name)}</b><small>${[v.n, l.ch, l.note].filter(Boolean).map(esc).join(' · ')}</small></div>
+        <div class="stepper"><button data-i="${i}" data-d="-1" aria-label="Menos">−</button><b>${l.q}</b><button data-i="${i}" data-d="1" aria-label="Mais">+</button></div>
+        <span class="v">${brl(v.p * l.q)}</span></div>`; }).join('')}
+      <div class="total"><span>Total</span><span>${brl(cartTotal())}</span></div>
+      <div class="grupo"><h4>Recado para o garçom <span style="font-weight:500;color:var(--suave)">(opcional)</span></h4><textarea id="cNote" rows="2" maxlength="280" placeholder="Ex.: trazer as bebidas primeiro">${esc(cartNote)}</textarea></div>
+    </div>
+    <div class="sh-f"><button class="primario" id="enviar"><span>Enviar ao garçom</span><span>${brl(cartTotal())}</span></button></div>`;
+}
+$('#cartBox').addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) return $('#dlgCart').close();
+  const b = e.target.closest('[data-d]');
+  if (b) { const l = cart[b.dataset.i]; l.q += Number(b.dataset.d); if (l.q <= 0) cart.splice(b.dataset.i, 1); saveCart(); }
+  if (e.target.closest('#enviar')) send(e.target.closest('#enviar'));
+});
+$('#cartBox').addEventListener('input', (e) => { if (e.target.id === 'cNote') cartNote = e.target.value; });
+$('#btnCarrinho').onclick = () => { renderCart(); $('#dlgCart').showModal(); };
+
+async function send(btn) {
+  btn.disabled = true; btn.firstElementChild.textContent = 'Enviando…';
+  try {
+    const res = await fetch(`/api/t/${token}/orders`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ items: cart.map((l) => ({ id: l.id, v: l.v, ch: l.ch, q: l.q, note: l.note })), note: cartNote }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 409) refreshMenu();
+      throw new Error(data.error || 'Não foi possível enviar. Tente de novo.');
+    }
+    const snapshot = cart.map((l) => { const it = products.get(l.id); return { q: l.q, n: it.name, v: it.v[l.v].n, ch: l.ch }; });
+    orders.unshift({ id: data.order.id, status: 'novo', at: Date.now(), total: data.order.total, items: snapshot });
+    store.set(OK, orders);
+    cart = []; cartNote = ''; saveCart();
+    $('#dlgCart').close();
+    toast('Pedido enviado! O garçom já recebeu.');
+    poll(true);
+  } catch (e) {
+    toast(e.message === 'Failed to fetch' ? 'Sem conexão. Verifique a internet e tente de novo.' : e.message, true);
+    btn.disabled = false; btn.firstElementChild.textContent = 'Enviar ao garçom';
+  }
+}
+
+// ---------- pedidos enviados ----------
+function renderPedidos() {
+  $('#pedBox').innerHTML = `
+    <div class="sh-h"><div><h3>Seus pedidos</h3><p>O status atualiza sozinho</p></div><button class="fechar" data-close aria-label="Fechar">×</button></div>
+    <div class="sh-b">${orders.map((o) => `<div class="ped"><div class="ped-h"><span>Pedido nº ${o.id} · ${new Date(o.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span><span class="pill st-${o.status}">${STATUS[o.status]}</span></div>
+      <ul>${o.items.map((i) => `<li>${i.q}× ${esc(i.n)}${i.v || i.ch ? ` <span style="color:var(--suave)">(${[i.v, i.ch].filter(Boolean).map(esc).join(', ')})</span>` : ''}</li>`).join('')}</ul></div>`).join('')}
+      <p class="aviso">Para pedir a conta, chame o garçom.</p></div>`;
+}
+$('#btnPedidos').onclick = () => { renderPedidos(); $('#dlgPedidos').showModal(); };
+$('#pedBox').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) $('#dlgPedidos').close(); });
+
+let pollTimer;
+async function poll(soon) {
+  clearTimeout(pollTimer);
+  const open = orders.filter((o) => o.status === 'novo' || o.status === 'cozinha');
+  renderBar();
+  if (!open.length) return;
+  if (!soon && document.visibilityState === 'visible') {
+    try {
+      const res = await fetch(`/api/t/${token}/orders?ids=${open.map((o) => o.id).join(',')}`);
+      const data = await res.json();
+      let changed = false;
+      for (const s of data.orders || []) {
+        const o = orders.find((x) => x.id === s.id);
+        if (o && o.status !== s.status) { o.status = s.status; changed = true; if (s.status === 'cozinha') toast(`Pedido nº ${o.id} está na cozinha`); }
+      }
+      if (changed) { store.set(OK, orders); renderBar(); if ($('#dlgPedidos').open) renderPedidos(); }
+    } catch {}
+  }
+  pollTimer = setTimeout(() => poll(false), 7000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') poll(false); });
+
+async function refreshMenu() {
+  try { const r = await fetch('/api/menu'); menu = await r.json(); indexMenu(); cart = cart.filter((l) => products.has(l.id)); saveCart(); } catch {}
+}
+
+let toastT;
+function toast(msg, erro) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (erro ? ' erro' : ''); t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2800);
+}
+document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
+
+renderMenu(); renderBar(); poll(false);
+</script>
+</body>
+</html>

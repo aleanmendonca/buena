@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5E1621">
+<link rel="manifest" href="/garcom.webmanifest">
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garçom">
+<title>Garçom · Buena Carne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <form id="formLogin" class="login-box">
+    <div class="marca">Buena Carne<small>Acesso do garçom</small></div>
+    <label>Usuário<input name="username" autocomplete="username" autocapitalize="none" required></label>
+    <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+    <p class="erro-msg" id="loginErr" hidden></p>
+    <button class="btn primario grande">Entrar</button>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header class="bar">
+    <div>
+      <div class="bar-t">Olá, <span id="uName"></span></div>
+      <div class="bar-s"><span class="conn" id="conn"></span><span id="mesas"></span></div>
+    </div>
+    <button class="btn fantasma claro" id="sair">Sair</button>
+  </header>
+
+  <div class="alerta" id="pushBox" hidden></div>
+
+  <nav class="abas" role="tablist">
+    <button role="tab" data-f="novo" class="on">Novos <b id="nNovo">0</b></button>
+    <button role="tab" data-f="cozinha">Na cozinha <b id="nCozinha">0</b></button>
+    <button role="tab" data-f="entregue">Entregues <b id="nEntregue">0</b></button>
+  </nav>
+  <main class="pedidos" id="lista"></main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/app.js"></script>
+<script>
+let me, orders = [], filtro = 'novo';
+
+async function start() {
+  const r = await api('/api/me');
+  if (!r.user) { $('#login').hidden = false; return; }
+  me = r.user;
+  $('#login').hidden = true; $('#app').hidden = false;
+  $('#uName').textContent = me.name.split(' ')[0];
+  api('/api/my-tables').then((d) => $('#mesas').textContent = d.tables.length ? 'Mesas ' + rangeText(d.tables) : 'Nenhuma mesa atribuída — você vê os pedidos de mesas sem garçom');
+  await load();
+  live({ onOrder: upsert, onReconnect: load, onState: (s) => $('#conn').className = 'conn ' + s });
+  setupPush(r.push);
+}
+
+$('#formLogin').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  try { await api('/api/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); start(); }
+  catch (err) { $('#loginErr').textContent = err.message; $('#loginErr').hidden = false; }
+};
+$('#sair').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.reload(); };
+
+async function load() {
+  const d = await api('/api/orders');
+  orders = d.orders; render();
+}
+function upsert(o) {
+  const i = orders.findIndex((x) => x.id === o.id);
+  const isNew = i < 0;
+  if (isNew) orders.unshift(o); else orders[i] = o;
+  render();
+  if (isNew && o.status === 'novo') { beep(); navigator.vibrate?.([200, 100, 200]); toast(`Mesa ${o.table}: novo pedido`); }
+}
+
+document.querySelectorAll('.abas button').forEach((b) => b.onclick = () => {
+  filtro = b.dataset.f; document.querySelectorAll('.abas button').forEach((x) => x.classList.toggle('on', x === b)); render();
+});
+
+function render() {
+  const counts = { novo: 0, cozinha: 0, entregue: 0 };
+  orders.forEach((o) => { if (o.status in counts) counts[o.status]++; });
+  $('#nNovo').textContent = counts.novo; $('#nCozinha').textContent = counts.cozinha; $('#nEntregue').textContent = counts.entregue;
+  document.title = (counts.novo ? `(${counts.novo}) ` : '') + 'Garçom · Buena Carne';
+  const list = orders.filter((o) => o.status === filtro || (filtro === 'entregue' && o.status === 'cancelado'));
+  if (filtro === 'novo') list.sort((a, b) => a.id - b.id);
+  $('#lista').innerHTML = list.length ? list.map(card).join('') : `<p class="vazio">${{ novo: 'Nenhum pedido novo. Quando uma mesa pedir, aparece aqui na hora.', cozinha: 'Nada na cozinha agora.', entregue: 'Nenhum pedido entregue nas últimas horas.' }[filtro]}</p>`;
+}
+
+function card(o) {
+  const actions = {
+    novo: `<button class="btn primario" data-s="cozinha" data-id="${o.id}">Enviado à cozinha</button><button class="btn fantasma" data-s="cancelado" data-id="${o.id}">Cancelar</button>`,
+    cozinha: `<button class="btn primario" data-s="entregue" data-id="${o.id}">Entregue na mesa</button><button class="btn fantasma" data-s="novo" data-id="${o.id}">Voltar</button>`,
+    entregue: '', cancelado: `<button class="btn fantasma" data-s="novo" data-id="${o.id}">Reabrir</button>`,
+  }[o.status];
+  return `<article class="ped ${o.status}">
+    <div class="ped-h"><div class="ped-mesa"><span>Mesa</span><b>${o.table}</b></div>
+      <div class="ped-meta"><span class="pill st-${o.status}">${STATUS[o.status]}</span><span>nº ${o.id} · ${ago(o.created_at)}</span>${!o.waiter_id ? '<span class="tag-livre">mesa sem garçom</span>' : ''}</div></div>
+    <ul class="itens">${o.items.map(itemLine).join('')}</ul>
+    ${o.note ? `<p class="recado">“${esc(o.note)}”</p>` : ''}
+    <div class="ped-f"><span class="tot">${brl(o.total)}</span><div class="acoes">${actions}</div></div>
+  </article>`;
+}
+
+$('#lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-s]'); if (!b) return;
+  if (b.dataset.s === 'cancelado' && !confirmBtn(b)) return;
+  b.disabled = true;
+  try { const d = await api(`/api/orders/${b.dataset.id}`, { method: 'PATCH', body: { status: b.dataset.s } }); upsert(d.order); }
+  catch (err) { toast(err.message, true); b.disabled = false; }
+});
+
+setInterval(() => { if (document.visibilityState === 'visible') render(); }, 30000);
+start().catch((e) => toast(e.message, true));
+</script>
+</body>
+</html>

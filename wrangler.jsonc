@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "buena-carne-cardapio",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "observability": { "enabled": true },
+
+  // Arquivos estáticos (telas do cliente, garçom e admin)
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/m/*", "/img/*"]
+  },
+
+  // Banco de dados (crie com: npx wrangler d1 create buena-carne-db)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "buena-carne-db",
+      "database_id": "COLE_AQUI_O_ID_DO_D1",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Fotos dos produtos (crie com: npx wrangler r2 bucket create buena-carne-fotos)
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "buena-carne-fotos" }],
+
+  // Tempo real (WebSocket) para garçons e admin
+  "durable_objects": {
+    "bindings": [{ "name": "HUB", "class_name": "Hub" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub"] }],
+
+  "vars": {
+    "VAPID_SUBJECT": "mailto:contato@buenacarne.com.br"
+  }
+  // Segredos (npx wrangler secret put NOME):
+  //   SETUP_KEY          -> chave para criar a primeira conta de administrador
+  //   VAPID_PUBLIC_KEY   -> gerado por: node scripts/gerar-vapid.mjs
+  //   VAPID_PRIVATE_JWK  -> gerado por: node scripts/gerar-vapid.mjs
+}
